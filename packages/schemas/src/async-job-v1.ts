@@ -428,7 +428,15 @@ export const billingUsageReconciliationJobInputV1Schema = z
   })
   .strict()
   .superRefine((value, context) => {
-    if (value.periodEnd <= value.periodStart) {
+    // UTC seconds have fixed width. Compare fractional digits at equal
+    // precision without rounding through Date or a floating-point number.
+    const start = value.periodStart.slice(20, -1);
+    const end = value.periodEnd.slice(20, -1);
+    const precision = Math.max(start.length, end.length);
+    const startKey =
+      value.periodStart.slice(0, 19) + start.padEnd(precision, "0");
+    const endKey = value.periodEnd.slice(0, 19) + end.padEnd(precision, "0");
+    if (endKey <= startKey) {
       context.addIssue({
         code: "custom",
         message: "Reconciliation periodEnd must follow periodStart.",
