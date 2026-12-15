@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { connectedPerformanceDocument } from "../src/features/editor/beta-performance-fixture.js";
 import {
   TypedBackendApiHarness,
+  TYPED_BACKEND_API_PREFIX,
   TYPED_BACKEND_NOTES_PROJECT_ID,
   TYPED_BACKEND_ORGANIZATION_ID,
 } from "../e2e/support/typed-backend-api-harness.js";
@@ -61,6 +62,8 @@ for (const size of [
     page,
   }, testInfo) => {
     const api = new TypedBackendApiHarness();
+    const draftPath = `/v1/projects/${TYPED_BACKEND_NOTES_PROJECT_ID}/draft`;
+    const commandPath = draftPath + "/commands";
     api.seedArchitecture(
       TYPED_BACKEND_NOTES_PROJECT_ID,
       connectedPerformanceDocument(size.nodes, size.edges),
@@ -159,7 +162,8 @@ for (const size of [
       "data-visual-hash",
       visualBefore ?? "",
     );
-    expect(api.latestDraftSave(TYPED_BACKEND_NOTES_PROJECT_ID)).toBeUndefined();
+    expect(api.requestCount("POST", commandPath)).toBe(0);
+    expect(api.requestCount("PUT", draftPath)).toBe(0);
     const visibleId = await page
       .locator(".react-flow__node")
       .evaluateAll((nodes) => {
@@ -236,21 +240,27 @@ for (const size of [
       "data-visual-hash",
       visualBefore ?? "",
     );
-    expect(api.latestDraftSave(TYPED_BACKEND_NOTES_PROJECT_ID)).toBeUndefined();
+    expect(api.requestCount("POST", commandPath)).toBe(0);
+    expect(api.requestCount("PUT", draftPath)).toBe(0);
     phases.push(
       await observe(page, "commit-save", async () => {
+        const saved = page.waitForResponse(
+          (response) =>
+            response.request().method() === "POST" &&
+            new URL(response.url()).pathname ===
+              TYPED_BACKEND_API_PREFIX + commandPath,
+        );
         await page.mouse.up();
-        await expect
-          .poll(() => api.latestDraftSave(TYPED_BACKEND_NOTES_PROJECT_ID))
-          .toBeDefined();
+        expect((await saved).status()).toBe(200);
       }),
     );
+    expect(api.requestCount("POST", commandPath)).toBe(1);
+    expect(api.requestCount("PUT", draftPath)).toBe(0);
     expect(
-      api.requestCount(
-        "PUT",
-        `/v1/projects/${TYPED_BACKEND_NOTES_PROJECT_ID}/draft`,
-      ),
-    ).toBe(1);
+      api.latestDraftCommand(TYPED_BACKEND_NOTES_PROJECT_ID)?.body,
+    ).toMatchObject({
+      command: { kind: "move-node", nodeId: visibleId },
+    });
     const observations = await page.evaluate(() => {
       return {
         resources: performance.getEntriesByType("resource").map((entry) => {

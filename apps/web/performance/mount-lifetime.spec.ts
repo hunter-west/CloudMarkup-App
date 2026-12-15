@@ -57,6 +57,9 @@ test("observes heap after repeated synthetic editor entry and exit", async ({
     });
   }
   expect(api.latestDraftSave(TYPED_BACKEND_NOTES_PROJECT_ID)).toBeUndefined();
+  expect(
+    api.latestDraftCommand(TYPED_BACKEND_NOTES_PROJECT_ID),
+  ).toBeUndefined();
   await testInfo.attach("mount-lifetime-observation", {
     body: JSON.stringify({ heaps }, null, 2),
     contentType: "application/json",

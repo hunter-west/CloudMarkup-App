@@ -155,6 +155,9 @@ for (const profile of profiles) {
       expect(
         api.latestDraftSave(TYPED_BACKEND_NOTES_PROJECT_ID),
       ).toBeUndefined();
+      expect(
+        api.latestDraftCommand(TYPED_BACKEND_NOTES_PROJECT_ID),
+      ).toBeUndefined();
       const media = await page.evaluate(() => ({
         reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
         reducedTransparency: matchMedia(
@@ -197,18 +200,21 @@ test("reserves loading space while the synthetic editor draft is pending", async
   const draftReady = new Promise<void>((resolve) => {
     releaseDraft = resolve;
   });
-  await context.route(
-    `**/projects/${TYPED_BACKEND_NOTES_PROJECT_ID}/draft`,
-    async (route) => {
-      if (route.request().method() === "GET") await draftReady;
-      await route.fallback();
-    },
-  );
+  const draftUrl = `**/projects/${TYPED_BACKEND_NOTES_PROJECT_ID}/draft`;
+  await context.route(draftUrl, async (route) => {
+    if (route.request().method() === "GET") await draftReady;
+    await route.fallback();
+  });
   try {
-    await page.goto(
-      `/organizations/${TYPED_BACKEND_ORGANIZATION_ID}/projects/${TYPED_BACKEND_NOTES_PROJECT_ID}/editor`,
-      { waitUntil: "commit" },
-    );
+    // The lazy route also has a short-lived indicator. Wait until the editor
+    // is actually waiting for the intercepted draft before measuring it.
+    await Promise.all([
+      page.waitForRequest(draftUrl),
+      page.goto(
+        `/organizations/${TYPED_BACKEND_ORGANIZATION_ID}/projects/${TYPED_BACKEND_NOTES_PROJECT_ID}/editor`,
+        { waitUntil: "commit" },
+      ),
+    ]);
     const loading = page.locator(".route-loading-indicator");
     await expect(loading).toBeVisible();
     await expect(loading).toHaveAttribute("role", "status");
