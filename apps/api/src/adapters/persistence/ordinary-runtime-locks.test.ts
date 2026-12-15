@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { permissionsForRole } from "../../application/authorization.js";
 import {
   executeOrdinaryRuntimeStatement,
   ordinaryFinancialLocks,
   ordinaryProjectLocks,
 } from "./ordinary-runtime-locks.js";
+import { SolutionExportWorkerAuthority } from "./solution-export-worker-authority.js";
 import {
   sql,
+  type SqlDatabase,
   type SqlExecutor,
   type SqlResult,
   type SqlRow,
@@ -33,6 +36,53 @@ function executor(keys: unknown, rows: readonly SqlRow[], helperRows = 1) {
   return { tx, statements };
 }
 describe("fixed ordinary database locks", () => {
+  it("locks export authority before reading the requested object's metadata", async () => {
+    const objectId = "object.synthetic";
+    const f = executor('["membership.synthetic"]', [
+      {
+        membership_id: "membership.synthetic",
+        role_key: "owner",
+        capabilities_json: JSON.stringify(permissionsForRole("owner")),
+        correlation_id: "correlation.synthetic",
+        root_state: "running",
+        attempt_state: "running",
+        lease_current: true,
+        job_current: true,
+        cancellation_requested: false,
+        object_json: JSON.stringify({ object_id: objectId }),
+      },
+    ]);
+    const database: SqlDatabase = {
+      query: (statement) =>
+        executeOrdinaryRuntimeStatement(f.tx, "export", statement),
+      transaction: (work) => work(database),
+      close: () => Promise.resolve(),
+    };
+    const authority = new SolutionExportWorkerAuthority(database, {
+      jobId: "job.synthetic",
+      organizationId: "org.synthetic",
+      projectId: "project.synthetic",
+      actorId: "principal.synthetic",
+      inputDigest: "sha256:" + "a".repeat(64),
+      attemptId: "attempt.synthetic",
+      attemptNumber: 1,
+      workerId: "worker.synthetic",
+    });
+
+    expect((await authority.objectMetadata(objectId)).row).toEqual({
+      object_id: objectId,
+    });
+    const [lock, read] = f.statements;
+    expect(lock?.text).toContain("lock_export_worker_authority(");
+    expect(lock?.values).toEqual(read?.values.slice(0, 8));
+    expect(read?.values).toHaveLength(9);
+    expect(read?.values[8]).toBe(objectId);
+    expect(read?.text).toContain(
+      "ON s.organization_id=$1 AND s.project_id=$2 AND s.object_id=$9",
+    );
+    expect(read?.text).not.toContain("FOR SHARE");
+  });
+
   it.each([...ordinaryFinancialLocks, ...ordinaryProjectLocks])(
     "holds $name through the ordinary invoker read",
     async (entry) => {
