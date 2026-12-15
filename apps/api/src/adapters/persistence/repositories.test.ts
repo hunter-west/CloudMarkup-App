@@ -96,13 +96,14 @@ describe("PostgreSQL repositories", () => {
     });
     for (const sort of ["name", "-name", "updatedAt", "-updatedAt"]) {
       const key = sort.includes("name") ? "same name" : timestamp;
+      // Equal primary keys leave project_id as the SQL tie-breaker.
+      const ids = sort.startsWith("-")
+        ? ["project_c", "project_b", "project_a"]
+        : ["project_a", "project_b", "project_c"];
+      const rows = ids.map((id) => row(id, "same name", key));
       const database = new RecordingDatabase([
-        result([
-          row("project_c", "same name", key),
-          row("project_a", "same name", key),
-          row("project_b", "later", key),
-        ]),
-        result([row("project_b", "later", key)]),
+        result(rows),
+        result(rows.slice(2)),
       ]);
       const repository = new PostgresCloudMarkupRepository(database);
       const first = await repository.listProjects(scope, {
@@ -110,10 +111,9 @@ describe("PostgreSQL repositories", () => {
         sort,
         lifecycleStatus: "active",
       });
-      expect(first.items.map(({ projectId }) => projectId)).toEqual([
-        "project_c",
-        "project_a",
-      ]);
+      expect(first.items.map(({ projectId }) => projectId)).toEqual(
+        ids.slice(0, 2),
+      );
       expect(first.nextCursor).toBeDefined();
       if (first.nextCursor === undefined)
         throw new Error("Expected continuation");
@@ -123,9 +123,9 @@ describe("PostgreSQL repositories", () => {
         lifecycleStatus: "active",
         cursor: first.nextCursor,
       });
-      expect(second.items.map(({ projectId }) => projectId)).toEqual([
-        "project_b",
-      ]);
+      expect(second.items.map(({ projectId }) => projectId)).toEqual(
+        ids.slice(2),
+      );
       expect(second.nextCursor).toBeUndefined();
       const query = database.statements[1];
       if (query === undefined) throw new Error("Expected continuation query");
@@ -135,7 +135,7 @@ describe("PostgreSQL repositories", () => {
         scope.organizationId,
         "active",
         key,
-        "project_a",
+        "project_b",
         3,
       ]);
       const direction = sort.startsWith("-") ? "DESC" : "ASC";
@@ -179,6 +179,7 @@ describe("PostgreSQL repositories", () => {
       "bad",
       cursor + "x",
       cursor.replace(":12:", ":0:"),
+      `1:${binding}:1x`, // Missing delimiter after the length.
       "x".repeat(513),
     ])
       expect(() => decodeListCursor(invalid, binding)).toThrow();

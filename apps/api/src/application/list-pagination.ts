@@ -58,6 +58,7 @@ export function decodeListCursor(
   if (cursor.length > 512 || !cursor.startsWith(prefix)) return invalid();
   const tail = cursor.slice(prefix.length);
   const separator = tail.indexOf(":");
+  if (separator < 1) return invalid();
   const lengthText = tail.slice(0, separator);
   const length = Number(lengthText);
   if (!/^[1-9][0-9]{0,2}$/u.test(lengthText) || length > 128) return invalid();
