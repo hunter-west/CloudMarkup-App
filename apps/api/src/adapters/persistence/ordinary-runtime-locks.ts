@@ -9,10 +9,32 @@ import {
 import type { OrdinaryRuntimeHost } from "./ordinary-runtime-database.js";
 import { tryExecuteOrdinaryAuthorizationStatement } from "./ordinary-runtime-authorization.js";
 import {
+  solutionExportWorkerAuthorizationSql,
+  solutionExportWorkerObjectMetadataSql,
+} from "./solution-export-worker-authority-sql.js";
+import {
   ordinarySharedLockReads,
   ordinaryStaffReferenceLocks,
   ordinaryVersionedReferenceLocks,
 } from "./ordinary-runtime-shared-locks.js";
+
+const exportWorkerAuthorityLock = {
+  name: "export_worker_authority",
+  statement: solutionExportWorkerAuthorizationSql,
+  parameterCount: 8,
+  identityColumn: "membership_id",
+  hosts: ["export"],
+  parameterTypes: { "7": "integer" },
+} as const;
+
+const exportWorkerObjectMetadataLock = {
+  ...exportWorkerAuthorityLock,
+  statement: solutionExportWorkerObjectMetadataSql,
+  parameterCount: 9,
+  // The existing helper locks the worker's authority. The ninth argument is
+  // the object selector and stays solely in the invoker's exact-owner read.
+  parameterOrder: [0, 1, 2, 3, 4, 5, 6, 7],
+} as const;
 
 /** Closed source statements only. Corresponding protected-migrator-owned helpers
  * are source proposals until registered by the migration owner. No caller SQL,
@@ -82,17 +104,7 @@ export const ordinaryFinancialLocks = [
     hosts: ["proposal"],
     parameterTypes: {},
   },
-  {
-    name: "export_worker_authority",
-    statement:
-      "SELECT m.membership_id,m.role_key,to_json(r.capabilities)::text AS capabilities_json,\n      j.correlation_id,j.lifecycle_status AS root_state,a.lifecycle_status AS attempt_state,\n      a.lease_expires_at > clock_timestamp() AS lease_current,\n      (j.expires_at IS NULL OR j.expires_at > clock_timestamp()) AS job_current,\n      j.cancellation_requested_at IS NOT NULL AS cancellation_requested\n      FROM solution_export_runs x\n      JOIN async_jobs j ON j.organization_id=x.organization_id AND j.project_id=x.project_id AND j.job_id=x.root_job_id\n      JOIN async_job_attempts a ON a.organization_id=j.organization_id AND a.job_id=j.job_id\n      JOIN projects p ON p.organization_id=x.organization_id AND p.project_id=x.project_id AND p.lifecycle_status='active'\n      JOIN principals actor ON actor.principal_id=x.created_by_principal_id AND actor.lifecycle_status='active'\n      JOIN memberships m ON m.organization_id=x.organization_id AND m.principal_id=actor.principal_id AND m.lifecycle_status='active'\n      JOIN organizations o ON o.organization_id=m.organization_id AND o.lifecycle_status='active'\n      JOIN organization_roles r ON r.organization_id=m.organization_id AND r.role_key=m.role_key AND r.policy_version='authorization-v2'\n      WHERE x.organization_id=$1 AND x.project_id=$2 AND x.solution_export_run_id=$3\n        AND x.created_by_principal_id=$4 AND j.created_by_principal_id=$4 AND j.idempotency_actor_id=$4\n        AND j.family='solution-export-orchestration' AND j.input_sha256=$5\n        AND j.solution_revision_id=x.solution_revision_id AND j.solution_manifest_sha256=x.solution_manifest_sha256\n        AND j.input_object_id=x.orchestration_input_object_id AND j.input_sha256=x.orchestration_input_sha256\n        AND a.attempt_id=$6 AND a.attempt_number=$7 AND a.worker_reference=$8\n        AND a.attempt_number=(SELECT max(current_attempt.attempt_number) FROM async_job_attempts current_attempt\n          WHERE current_attempt.organization_id=j.organization_id AND current_attempt.job_id=j.job_id)\n      FOR SHARE OF p,actor,m,o,r",
-    parameterCount: 8,
-    identityColumn: "membership_id",
-    hosts: ["export"],
-    parameterTypes: {
-      "7": "integer",
-    },
-  },
+  exportWorkerAuthorityLock,
   {
     name: "request_membership",
     statement:
@@ -181,6 +193,7 @@ export async function executeOrdinaryRuntimeStatement<TRow extends SqlRow>(
   if (authorization !== undefined) return authorization;
   const binding = [
     ...ordinaryFinancialLocks,
+    exportWorkerObjectMetadataLock,
     ...ordinaryProjectLocks,
     ...ordinarySharedLockReads,
     ...ordinaryStaffReferenceLocks,
