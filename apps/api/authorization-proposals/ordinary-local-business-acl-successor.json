@@ -92,6 +92,21 @@
       "before": "0ee4b9d97df49ab6f025735b011e2a82ee60ad8f733913f37222f4a1e8e528f2",
       "after": "4622bf45cfac19815f57d006a2249cfa029402238bdac160ea929ead6073b62b",
       "reason": "Binds the reviewed d187cca9 and 8e2496d8 expiration-summary corrections: complete-window totals before the bounded detail page, and SQL-derived availability/time decisions with precise text projections. Human commercial.summary.read authority, tenant predicates, repeatable-read/read-only execution and existing base-table/column reads remain. No grants, ledger/settlement writes, optional-purpose admission or activation are added. Native ordinary-role, SQL/driver, concurrency and restore qualification remain unproved."
+    },
+    "apps/api/src/adapters/persistence/ordinary-runtime-locks.ts": {
+      "before": "2dfab645c0832dcc0238815f0e7ce4d0cc8986bc3e9ee854ca04114cbf28c7b4",
+      "after": "a699c35a6abb0343ab612221e84e2205a08ee8d75be355f30453bb62158d4b7b",
+      "reason": "Matches the fixed object-metadata query for the export host and invokes the existing worker-authority lock before the exact-owner read."
+    },
+    "apps/api/src/adapters/persistence/ordinary-runtime-locks.test.ts": {
+      "before": "e07f1ccf203eae944330751208d8628e57f66a55124d5e587989081b06c833b7",
+      "after": "0c670d872cda97c3bd8a6f3085dc241f0b5a3a6c7042770ac383c0f488692cc9",
+      "reason": "Exercises the fixed helper arguments and organization and project predicates through the export worker object-metadata entry point."
+    },
+    "apps/api/src/adapters/persistence/solution-export-worker-authority.ts": {
+      "before": "b61efae14c39404215a21c7e441b7be3cf62877b94b5e4066ef81de29304f153",
+      "after": "45f5ea43a9b2df500880c20d163d907c83bd085738e6f694f543f3bf7794752c",
+      "reason": "Shares the fixed scope and object-metadata SQL with the ordinary lock adapter while preserving the worker, tenant, and lease predicates."
     }
   },
   "additions": {
@@ -106,7 +121,8 @@
     "apps/api/src/application/beta-ai-cleanup-owner.ts": "9e9d960719e9010172d26a365336b630fefae7ee133043b05515ffb0303348f6",
     "apps/api/src/application/beta-ai-cleanup-retention.ts": "e4048d50ad557f7958c1f97461b1f9beab75dff1c6233b8541826f5cb4486168",
     "apps/api/src/production-beta-ai-cleanup.ts": "2ee07f5ddcc2e7726b408fdf9191ac927440b881aa5e0007096294d92f6d5076",
-    "apps/api/src/application/list-pagination.ts": "dd26872b299a4b9a15cadf945886da71103d509c37072b51177fbbad5f84e90c"
+    "apps/api/src/application/list-pagination.ts": "dd26872b299a4b9a15cadf945886da71103d509c37072b51177fbbad5f84e90c",
+    "apps/api/src/adapters/persistence/solution-export-worker-authority-sql.ts": "99e1d3af6b9ddcc1d9bed850b82335a3f58eb6136bacd3ef74df9d7862a2bdad"
   },
   "limitations": [
     "Preserves the complete predecessor review, historical migration bytes and all existing core grants. This concordance does not confer authority or certify unchanged optional runtime permissions.",

@@ -160,7 +160,10 @@ describe("unarmed ordinary local business ACL contract", () => {
     expect(Object.keys(next.changes).sort()).toEqual([
       "apps/api/src/adapters/persistence/beta-ai-credit-meter.ts",
       "apps/api/src/adapters/persistence/commercial-repositories.ts",
+      "apps/api/src/adapters/persistence/ordinary-runtime-locks.test.ts",
+      "apps/api/src/adapters/persistence/ordinary-runtime-locks.ts",
       "apps/api/src/adapters/persistence/repositories.ts",
+      "apps/api/src/adapters/persistence/solution-export-worker-authority.ts",
       "apps/api/src/adapters/persistence/solution-record-repository.ts",
       "apps/api/src/adapters/persistence/staff-accounts.ts",
       "apps/api/src/beta-infrastructure-worker.ts",
@@ -183,6 +186,9 @@ describe("unarmed ordinary local business ACL contract", () => {
       );
     }
     expect(Object.keys(next.additions).length).toBeGreaterThan(5);
+    expect(Object.keys(next.additions)).toContain(
+      "apps/api/src/adapters/persistence/solution-export-worker-authority-sql.ts",
+    );
     for (const [path, hash] of Object.entries(next.additions)) {
       expect(path).toMatch(/^apps\/api\/(src|migrations)\/[a-zA-Z0-9_./-]+$/u);
       expect(path).not.toContain("..");
