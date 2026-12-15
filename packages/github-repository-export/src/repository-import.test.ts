@@ -481,12 +481,31 @@ describe("GitHub repository import and synchronization", () => {
     await expect(
       harness.service.importRepository(terminalInput),
     ).rejects.toMatchObject({ code: "service-unavailable" });
+    const terminalClaim = reserve.mock.calls.at(-1)?.[0];
+    if (terminalClaim === undefined) throw new Error("Missing terminal claim.");
+    const stored = await harness.store.getImport({
+      importId: terminalClaim.record.importId,
+      organizationId: ORGANIZATION_ID,
+      projectId: PROJECT_ID,
+    });
+    expect(stored).toMatchObject({
+      snapshotId: terminalClaim.record.snapshotId,
+      state: "succeeded",
+      recordVersion: 2,
+    });
+    expect(harness.audit.events.at(-1)).toMatchObject({
+      action: "github.repository-import.completed",
+      targetId: terminalClaim.record.importId,
+      outcome: "succeeded",
+      occurredAt: stored?.completedAt,
+    });
     await expect(
       harness.service.importRepository(terminalInput),
-    ).resolves.toMatchObject({ state: "succeeded" });
+    ).resolves.toEqual(stored);
     expect(harness.github.requestedSessions).toHaveLength(2);
     expect(harness.audit.events.map(({ outcome }) => outcome)).toEqual([
       "failed",
+      "succeeded",
       "succeeded",
     ]);
   }, 30_000);

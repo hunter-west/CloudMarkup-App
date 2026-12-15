@@ -736,6 +736,7 @@ export function createGitHubRepositoryImportService(options: {
 
       importId = claim.record.importId;
       snapshotId = claim.record.snapshotId;
+      let committed = false;
       try {
         await progress(raw, importId, "authorization", "succeeded");
         const context = await options.context.load({
@@ -859,7 +860,9 @@ export function createGitHubRepositoryImportService(options: {
         });
         if (saved !== "saved")
           throw new GitHubExportError("import-in-progress");
-        await progress(raw, importId, "persistence", "succeeded");
+        committed = true;
+        // Terminal replays return immediately. Record completion before
+        // either progress notification can reject.
         await options.audit.record({
           action: "github.repository-import.completed",
           correlationId: raw.correlationId,
@@ -872,10 +875,12 @@ export function createGitHubRepositoryImportService(options: {
           targetId: importId,
           targetKind: "repository",
         });
+        await progress(raw, importId, "persistence", "succeeded");
         await progress(raw, importId, "complete", "succeeded");
         return completed;
       } catch (error) {
         const safe = safeGitHubExportError(error);
+        if (committed) throw safe;
         const failedAt = clock().toISOString();
         const failureSaved = await options.store.saveImport({
           attemptId,
