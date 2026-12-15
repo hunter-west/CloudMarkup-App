@@ -33,6 +33,15 @@ const inputReference = {
   sizeBytes: 10,
 };
 
+const reconciliation = {
+  batch: inputReference,
+  contractVersion: 1,
+  family: "billing-usage-reconciliation",
+  periodEnd: "2026-08-15T13:00:00Z",
+  periodStart: at,
+  subject: { kind: "organization" },
+};
+
 const inputs: readonly [string, unknown][] = [
   [
     "intent-extraction",
@@ -214,17 +223,7 @@ const inputs: readonly [string, unknown][] = [
       targetId: "target.customer",
     },
   ],
-  [
-    "billing-usage-reconciliation",
-    {
-      batch: inputReference,
-      contractVersion: 1,
-      family: "billing-usage-reconciliation",
-      periodEnd: "2026-08-15T13:00:00Z",
-      periodStart: at,
-      subject: { kind: "organization" },
-    },
-  ],
+  ["billing-usage-reconciliation", reconciliation],
 ];
 
 function baseRecord() {
@@ -285,6 +284,22 @@ const transientFailure = {
 describe("Async Job v1 family and aggregate invariants", () => {
   it.each(inputs)("accepts the %s input contract", (_name, input) => {
     expect(asyncJobInputV1Schema.safeParse(input).success).toBe(true);
+  });
+
+  it("orders reconciliation periods at the full supplied UTC precision", () => {
+    const accepts = (start: string, end: string) =>
+      asyncJobInputV1Schema.safeParse({
+        ...reconciliation,
+        periodStart: at.replace("Z", start + "Z"),
+        periodEnd: at.replace("Z", end + "Z"),
+      }).success;
+
+    expect(accepts("", ".1")).toBe(true);
+    expect(accepts(".1", "")).toBe(false);
+    expect(accepts(".000", "")).toBe(false);
+    expect(accepts(".1000", ".1")).toBe(false);
+    expect(accepts(".123", ".12300000000000000001")).toBe(true);
+    expect(accepts(".12300000000000000001", ".123")).toBe(false);
   });
 
   it.each([
