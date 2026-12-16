@@ -11,12 +11,25 @@ import {
   parseRuntimeStateRequest,
   parseRuntimeTerminal,
   runtimeExecutionLeaseSchema,
+  runtimeWindow,
 } from "./model-runtime-admission-codec.js";
 import { runtimeAdmissionFixture } from "./model-runtime-admission-test-helpers.js";
 import { PostgresModelRuntimeAdmissionStore } from "./model-runtime-admission-store.js";
 import type { SqlDatabase } from "./sql.js";
 
 describe("strict normal runtime admission metadata", () => {
+  it("assigns debits to half-open UTC hours across lease expiry", () => {
+    const hour = {
+      startsAt: "2026-12-16T18:00:00.000Z",
+      endsAt: "2026-12-16T19:00:00.000Z",
+    };
+    expect(runtimeWindow("2026-12-16T18:59:59.210Z", 3600)).toEqual(hour);
+    expect(runtimeWindow("2026-12-16T18:59:59.999Z", 3600)).toEqual(hour);
+    expect(runtimeWindow(hour.endsAt, 3600)).toEqual({
+      startsAt: hour.endsAt,
+      endsAt: "2026-12-16T20:00:00.000Z",
+    });
+  });
   it("roundtrips canonical metadata without retaining mutable caller references", () => {
     const f = runtimeAdmissionFixture();
     const input = f.claim(f.emptySnapshot());
