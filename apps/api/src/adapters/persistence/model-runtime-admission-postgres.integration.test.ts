@@ -163,6 +163,35 @@ integration("normal runtime admission on real PostgreSQL", () => {
     );
     return parseRuntimeRecord(found.rows[0]?.["snapshot"], f.scope);
   }
+  async function expectDebits(
+    f: Awaited<ReturnType<typeof fixture>>,
+    state: typeof f.state,
+    requests: (typeof f.state)[],
+  ) {
+    // A lease can expire across an hourly boundary. Check the durable debits
+    // independently of the count for the current window.
+    const debits = await database.query(
+      sql(
+        "SELECT scope_sha256 FROM model_runtime_admission_debits WHERE organization_id=$1",
+        [f.scope.organizationId],
+      ),
+    );
+    expect(debits.rows.map((entry) => entry["scope_sha256"]).sort()).toEqual(
+      requests.map((request) => request.tenantScopeDigest.slice(7)).sort(),
+    );
+    const observed = new Date();
+    const { organization } = (
+      await f.store.inspect({ ...state, decidedAt: observed.toISOString() })
+    ).windows;
+    const start = observed.setUTCMinutes(0, 0, 0);
+    expect(organization).toMatchObject({
+      windowStartedAt: new Date(start).toISOString(),
+      activeConcurrentJobs: 1,
+      requestCount: requests.filter(
+        ({ decidedAt }) => Date.parse(decidedAt) >= start,
+      ).length,
+    });
+  }
   async function waitPast(expiresAt: string) {
     const milliseconds = Math.max(0, Date.parse(expiresAt) - Date.now()) + 30;
     await database.query(
@@ -337,9 +366,7 @@ integration("normal runtime admission on real PostgreSQL", () => {
         trustedNow: new Date().toISOString(),
       }),
     ).rejects.toThrow(ModelRuntimeControlError);
-    expect(
-      (await f.store.inspect(second.state)).windows.organization,
-    ).toMatchObject({ requestCount: 2, activeConcurrentJobs: 1 });
+    await expectDebits(f, second.state, [f.state, second.state]);
   });
   it("same-key expired takeover is recovery-only, monotonic, and never consumes another request", async () => {
     const f = await fixture();
@@ -370,10 +397,7 @@ integration("normal runtime admission on real PostgreSQL", () => {
         tenantScopeDigest: f.state.tenantScopeDigest,
       }),
     ).rejects.toThrow(ModelRuntimeControlError);
-    expect(
-      (await f.store.inspect({ ...f.state, decidedAt: retry.decidedAt }))
-        .windows.organization.requestCount,
-    ).toBe(1);
+    await expectDebits(f, f.state, [f.state]);
     expect((await row(f)).recoveryRequired).toBe(true);
   });
   it("reusing an expired lease ID fences the previous scope before creating new authority", async () => {
