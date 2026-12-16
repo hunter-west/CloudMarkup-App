@@ -163,9 +163,9 @@ const REVIEWED_DOCKERFILE_FRONTEND_AUTHORITIES = Object.freeze({
 });
 const REVIEWED_ACQUISITION_CANONICAL_SHA256 = Object.freeze({
   "application-build":
-    "cb780b76e40d65ff3028a72cb63e8d19c21bcae724e3ed42838d375190b945ff",
+    "04d478f93f2f0ade1a32daed8e6080dff10299021cf73034973369bfdf16cf17",
   "terraform-validation":
-    "b3c6336d831487d1564a44cd5df1efae45b729cb34f8e23e47c048bb174de7eb",
+    "484177a4ada6bf40511fdcb79177798caecd2c38fd2cd00822757989a8f3f86d",
 });
 const REVIEWED_ZIP_LAYOUTS = new Map([
   [
@@ -1559,14 +1559,14 @@ function assertDockerfile(
       .replaceAll(/\\\r?\n/gu, " ")
       .replaceAll(/\s+/gu, " ");
     const exactApkInstall =
-      /\/sbin\/apk add --no-network --no-cache --repositories-file \/dev\/null --no-scripts --upgrade \/opt\/cloudmarkup\/apk\/libcrypto3-3\.5\.9-r0\.apk \/opt\/cloudmarkup\/apk\/libssl3-3\.5\.9-r0\.apk(?:\s|&&)/u;
+      /\/sbin\/apk add --no-network --no-cache --repositories-file \/dev\/null --no-scripts --upgrade \/opt\/cloudmarkup\/apk\/libcrypto3-3\.5\.10-r0\.apk \/opt\/cloudmarkup\/apk\/libssl3-3\.5\.10-r0\.apk(?:\s|&&)/u;
     const requiredFragments = [
-      "sha256sum /opt/cloudmarkup/apk/libcrypto3-3.5.9-r0.apk",
-      "6632d758d8f5e9ea3b650fe966f23bbf9a202f8b8dceecac93da135dec5e3689",
-      "sha256sum /opt/cloudmarkup/apk/libssl3-3.5.9-r0.apk",
-      "05e3393fb95aa5751ca2f9d242f659f6cff82c1cc7767cc2df4a086f7ad01877",
-      '/sbin/apk info -e "libcrypto3=3.5.9-r0"',
-      '/sbin/apk info -e "libssl3=3.5.9-r0"',
+      "sha256sum /opt/cloudmarkup/apk/libcrypto3-3.5.10-r0.apk",
+      "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
+      "sha256sum /opt/cloudmarkup/apk/libssl3-3.5.10-r0.apk",
+      "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
+      '/sbin/apk info -e "libcrypto3=3.5.10-r0"',
+      '/sbin/apk info -e "libssl3=3.5.10-r0"',
       "test ! -e /opt/cloudmarkup/apk",
       "test ! -e /opt/yarn-v1.22.22",
       "test ! -e /usr/local/lib/node_modules/npm",
@@ -2234,12 +2234,12 @@ async function validateTerraformBindings({
     0,
   );
   const exactApkInstall =
-    /^RUN \/sbin\/apk add --no-network --no-cache --repositories-file \/dev\/null --no-scripts --upgrade \/tmp\/cloudmarkup-apk\/libcrypto3-3\.5\.9-r0\.apk \/tmp\/cloudmarkup-apk\/libssl3-3\.5\.9-r0\.apk(?=\s+&&)/u;
+    /^RUN \/sbin\/apk add --no-network --no-cache --repositories-file \/dev\/null --no-scripts --upgrade \/tmp\/cloudmarkup-apk\/libcrypto3-3\.5\.10-r0\.apk \/tmp\/cloudmarkup-apk\/libssl3-3\.5\.10-r0\.apk(?=\s+&&)/u;
   const requiredRuntimeFragments = [
-    "COPY --chmod=0444 offline/apk/libcrypto3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libcrypto3-3.5.9-r0.apk",
-    "COPY --chmod=0444 offline/apk/libssl3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.9-r0.apk",
-    '/sbin/apk info -e "libcrypto3=3.5.9-r0"',
-    '/sbin/apk info -e "libssl3=3.5.9-r0"',
+    "COPY --chmod=0444 offline/apk/libcrypto3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libcrypto3-3.5.10-r0.apk",
+    "COPY --chmod=0444 offline/apk/libssl3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.10-r0.apk",
+    '/sbin/apk info -e "libcrypto3=3.5.10-r0"',
+    '/sbin/apk info -e "libssl3=3.5.10-r0"',
     "rm -rf /usr/local/lib/node_modules/npm",
     "rm -rf /opt/yarn-v1.22.22",
     "rm -f /usr/local/bin/docker-entrypoint.sh",

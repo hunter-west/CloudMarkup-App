@@ -189,9 +189,9 @@ writeFileSync("/workspace/output/result.json", JSON.stringify(result));
 `;
   const applicationDockerfile = `# syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
   FROM node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd
-  COPY --chmod=0444 offline/apk/libcrypto3-3.5.9-r0.apk /opt/cloudmarkup/apk/libcrypto3-3.5.9-r0.apk
-  COPY --chmod=0444 offline/apk/libssl3-3.5.9-r0.apk /opt/cloudmarkup/apk/libssl3-3.5.9-r0.apk
-  RUN test "$(sha256sum /opt/cloudmarkup/apk/libcrypto3-3.5.9-r0.apk | cut -d ' ' -f 1)" = "6632d758d8f5e9ea3b650fe966f23bbf9a202f8b8dceecac93da135dec5e3689" && test "$(sha256sum /opt/cloudmarkup/apk/libssl3-3.5.9-r0.apk | cut -d ' ' -f 1)" = "05e3393fb95aa5751ca2f9d242f659f6cff82c1cc7767cc2df4a086f7ad01877" && /sbin/apk add --no-network --no-cache --repositories-file /dev/null --no-scripts --upgrade /opt/cloudmarkup/apk/libcrypto3-3.5.9-r0.apk /opt/cloudmarkup/apk/libssl3-3.5.9-r0.apk && /sbin/apk info -e "libcrypto3=3.5.9-r0" && /sbin/apk info -e "libssl3=3.5.9-r0" && rm -rf /opt/cloudmarkup/apk /opt/yarn-v1.22.22 /usr/local/lib/node_modules/npm && rm -f /usr/local/bin/docker-entrypoint.sh /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg && test ! -e /opt/cloudmarkup/apk && test ! -e /opt/yarn-v1.22.22 && test ! -e /usr/local/lib/node_modules/npm && test ! -e /usr/local/bin/docker-entrypoint.sh && test ! -L /usr/local/bin/docker-entrypoint.sh && test ! -e /usr/local/bin/npm && test ! -L /usr/local/bin/npm && test ! -e /usr/local/bin/npx && test ! -L /usr/local/bin/npx && test ! -e /usr/local/bin/yarn && test ! -L /usr/local/bin/yarn && test ! -e /usr/local/bin/yarnpkg && test ! -L /usr/local/bin/yarnpkg && test "$(/opt/cloudmarkup/toolchain/bin/trivy --version | head -n 1)" = "Version: 0.74.0"
+  COPY --chmod=0444 offline/apk/libcrypto3-3.5.10-r0.apk /opt/cloudmarkup/apk/libcrypto3-3.5.10-r0.apk
+  COPY --chmod=0444 offline/apk/libssl3-3.5.10-r0.apk /opt/cloudmarkup/apk/libssl3-3.5.10-r0.apk
+  RUN test "$(sha256sum /opt/cloudmarkup/apk/libcrypto3-3.5.10-r0.apk | cut -d ' ' -f 1)" = "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817" && test "$(sha256sum /opt/cloudmarkup/apk/libssl3-3.5.10-r0.apk | cut -d ' ' -f 1)" = "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4" && /sbin/apk add --no-network --no-cache --repositories-file /dev/null --no-scripts --upgrade /opt/cloudmarkup/apk/libcrypto3-3.5.10-r0.apk /opt/cloudmarkup/apk/libssl3-3.5.10-r0.apk && /sbin/apk info -e "libcrypto3=3.5.10-r0" && /sbin/apk info -e "libssl3=3.5.10-r0" && rm -rf /opt/cloudmarkup/apk /opt/yarn-v1.22.22 /usr/local/lib/node_modules/npm && rm -f /usr/local/bin/docker-entrypoint.sh /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/yarn /usr/local/bin/yarnpkg && test ! -e /opt/cloudmarkup/apk && test ! -e /opt/yarn-v1.22.22 && test ! -e /usr/local/lib/node_modules/npm && test ! -e /usr/local/bin/docker-entrypoint.sh && test ! -L /usr/local/bin/docker-entrypoint.sh && test ! -e /usr/local/bin/npm && test ! -L /usr/local/bin/npm && test ! -e /usr/local/bin/npx && test ! -L /usr/local/bin/npx && test ! -e /usr/local/bin/yarn && test ! -L /usr/local/bin/yarn && test ! -e /usr/local/bin/yarnpkg && test ! -L /usr/local/bin/yarnpkg && test "$(/opt/cloudmarkup/toolchain/bin/trivy --version | head -n 1)" = "Version: 0.74.0"
 COPY service/application-build-service /usr/local/bin/application-build-service
 COPY offline/ /opt/cloudmarkup/offline/
 RUN chown -R 65532:65532 /opt/cloudmarkup && find /opt/cloudmarkup -xdev -type d -exec chmod 0555 {} + && test -z "$(find /opt/cloudmarkup -xdev -type d ! -perm 0555 -print -quit)" && test "$(stat -c '%a' /opt/cloudmarkup)" = "555"
@@ -343,9 +343,9 @@ ENTRYPOINT ["/usr/local/bin/application-build-service"]
   );
   const terraformDockerfile = `# syntax=docker/dockerfile:1.19.0@sha256:b6afd42430b15f2d2a4c5a02b919e98a525b785b1aaff16747d2f623364e39b6
 FROM node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd
-COPY --chmod=0444 offline/apk/libcrypto3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libcrypto3-3.5.9-r0.apk
-COPY --chmod=0444 offline/apk/libssl3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.9-r0.apk
-RUN /sbin/apk add --no-network --no-cache --repositories-file /dev/null --no-scripts --upgrade /tmp/cloudmarkup-apk/libcrypto3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.9-r0.apk && /sbin/apk info -e "libcrypto3=3.5.9-r0" && /sbin/apk info -e "libssl3=3.5.9-r0" && rm -rf /usr/local/lib/node_modules/npm && rm -rf /opt/yarn-v1.22.22 && rm -f /usr/local/bin/docker-entrypoint.sh && test ! -e /usr/local/bin/npm && test ! -e /usr/local/bin/npx && test ! -e /usr/local/bin/yarn && test ! -e /usr/local/bin/yarnpkg && test ! -e /usr/local/bin/docker-entrypoint.sh
+COPY --chmod=0444 offline/apk/libcrypto3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libcrypto3-3.5.10-r0.apk
+COPY --chmod=0444 offline/apk/libssl3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.10-r0.apk
+RUN /sbin/apk add --no-network --no-cache --repositories-file /dev/null --no-scripts --upgrade /tmp/cloudmarkup-apk/libcrypto3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.10-r0.apk && /sbin/apk info -e "libcrypto3=3.5.10-r0" && /sbin/apk info -e "libssl3=3.5.10-r0" && rm -rf /usr/local/lib/node_modules/npm && rm -rf /opt/yarn-v1.22.22 && rm -f /usr/local/bin/docker-entrypoint.sh && test ! -e /usr/local/bin/npm && test ! -e /usr/local/bin/npx && test ! -e /usr/local/bin/yarn && test ! -e /usr/local/bin/yarnpkg && test ! -e /usr/local/bin/docker-entrypoint.sh
 COPY service/terraform-validation-service /usr/local/bin/terraform-validation-service
 COPY offline/ /opt/cloudmarkup/offline/
 RUN find /opt/cloudmarkup -xdev -type d -exec chmod 0555 {} + && test -z "$(find /opt/cloudmarkup -xdev -type d ! -perm 0555 -print -quit)" && test "$(stat -c '%a' /opt/cloudmarkup)" = "555"
@@ -809,9 +809,9 @@ test("rejects relaxed application runtime package hardening", async (t) => {
   }
 
   const terraformInstall =
-    "/sbin/apk add --no-network --no-cache --repositories-file /dev/null --no-scripts --upgrade /tmp/cloudmarkup-apk/libcrypto3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.9-r0.apk";
+    "/sbin/apk add --no-network --no-cache --repositories-file /dev/null --no-scripts --upgrade /tmp/cloudmarkup-apk/libcrypto3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.10-r0.apk";
   const unsafeTerraformInstall =
-    "/sbin/apk add --no-network --no-cache /tmp/cloudmarkup-apk/libcrypto3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.9-r0.apk";
+    "/sbin/apk add --no-network --no-cache /tmp/cloudmarkup-apk/libcrypto3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.10-r0.apk";
   for (const [name, expected, replacement] of [
     [
       "PATH-selected Terraform apk",
@@ -848,12 +848,12 @@ test("rejects relaxed application runtime package hardening", async (t) => {
     ],
     [
       "Terraform libcrypto version not bound",
-      '/sbin/apk info -e "libcrypto3=3.5.9-r0"',
+      '/sbin/apk info -e "libcrypto3=3.5.10-r0"',
       '/sbin/apk info -e "libcrypto3"',
     ],
     [
       "Terraform libssl version not bound",
-      '/sbin/apk info -e "libssl3=3.5.9-r0"',
+      '/sbin/apk info -e "libssl3=3.5.10-r0"',
       '/sbin/apk info -e "libssl3"',
     ],
     [

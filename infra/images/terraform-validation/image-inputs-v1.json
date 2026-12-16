@@ -34,8 +34,8 @@
   "offlineInputs": {
     "acquisition": {
       "path": "offline/acquisition-v1.json",
-      "sha256": "64f3662a35c81085c8123a130cc145c3d028b45a96e3689410a029dbba1639a6",
-      "sizeBytes": 5850
+      "sha256": "2a8093c0099b63eda4c864a1633b79a641eff5bb64d4bae2c234ae875a26a150",
+      "sizeBytes": 5854
     },
     "providerLock": {
       "path": "offline/.terraform.lock.hcl",
@@ -83,21 +83,21 @@
     {
       "path": "Dockerfile",
       "role": "container-build-definition",
-      "sha256": "d9e8a9a1746d80b3dc56e9726b3a49039ef7f70319f94113f19cf8790c8fc920",
-      "sizeBytes": 5341,
+      "sha256": "2978dd0e6dd584b4bee626958d9933b4a6b8aed9063c77ca3eb5adb50dc8b610",
+      "sizeBytes": 5349,
       "executable": false
     },
     {
       "path": "README.md",
       "role": "documentation",
-      "sha256": "dc18edb115b0475ea5fdfd18e5fc60c08a8b1c5f64bbb23ec9708ce060987ef0",
-      "sizeBytes": 8259,
+      "sha256": "8cb97013c90d56dcdfd5c32d4a2a22d58e8a8cd435697a43d015feaf2f6ea33c",
+      "sizeBytes": 8261,
       "executable": false
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
       "role": "third-party-notices",
-      "sha256": "97f5035692aa4115892e94c876e323c7d38ee2df4d933808d060beef8f334c87",
+      "sha256": "7ef8c8d6fb3304aa4fa7cd1fb45590bb0bca92552ead80e3a28754ad8092a176",
       "sizeBytes": 1798,
       "executable": false
     },
@@ -111,8 +111,8 @@
     {
       "path": "offline/acquisition-v1.json",
       "role": "offline-acquisition",
-      "sha256": "64f3662a35c81085c8123a130cc145c3d028b45a96e3689410a029dbba1639a6",
-      "sizeBytes": 5850,
+      "sha256": "2a8093c0099b63eda4c864a1633b79a641eff5bb64d4bae2c234ae875a26a150",
+      "sizeBytes": 5854,
       "executable": false
     },
     {
@@ -153,8 +153,8 @@
     {
       "path": "self-test/context.test.cjs",
       "role": "source-self-test",
-      "sha256": "af0013c8eb88cdada33c0cf2a9fa2422940026898c2736691cd9e2c838b1355a",
-      "sizeBytes": 12642,
+      "sha256": "16817c8ffeaccfed66852d16a1842f39a61f3606827709610e4f60aa3d891e6a",
+      "sizeBytes": 12650,
       "executable": false
     },
     {
@@ -181,8 +181,8 @@
     {
       "path": "self-test/run.mjs",
       "role": "built-image-self-test",
-      "sha256": "baaed4b14261bc58df750eb8ab998ddc377bf352566eaa12638edb4086cfb50d",
-      "sizeBytes": 9277,
+      "sha256": "4c790fdb444709713f7648fe7150876ef9077607da4d3916a2e94595c269a3fa",
+      "sizeBytes": 9279,
       "executable": false
     },
     {

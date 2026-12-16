@@ -41,7 +41,7 @@ is intentionally inert and has no production scheduler/input adapter.
   misuse is 64, rejected input is 65, wrong runtime user is 77, and internal or
   runtime-integrity failure is 70. Only a successful fixed tool step returns 0.
 - **Pins:** Node.js 24.18.0 on Alpine 3.24, Terraform 1.16.2, TFLint 0.64.0,
-  Trivy 0.74.0, Alpine `libcrypto3`/`libssl3` 3.5.9-r0, and
+  Trivy 0.74.0, Alpine `libcrypto3`/`libssl3` 3.5.10-r0, and
   `registry.terraform.io/hashicorp/aws` 6.63.0 for `linux_amd64`.
 - **Timeouts/resources:** the host policy caps CPU at 120 seconds, wall time at
   300 seconds, memory at 4 GiB, processes at 64, and captured output at 2 MiB.
@@ -69,7 +69,7 @@ is intentionally inert and has no production scheduler/input adapter.
 `offline/acquisition-v1.json` contains exact public archive/file and Go
 source-build recipes, plus the pinned OCI vulnerability database. The final Node
 Alpine runtime installs only checksum- and size-bound official signed
-`libcrypto3` and `libssl3` 3.5.9-r0 APKs with networking disabled, then removes
+`libcrypto3` and `libssl3` 3.5.10-r0 APKs with networking disabled, then removes
 the APK inputs, bundled npm/npm/npx and Yarn/yarnpkg, and the unused base-image
 entrypoint before the runtime is admitted. The credentialless preparation job
 verifies archive size and SHA-256, constrains redirects to reviewed hosts and

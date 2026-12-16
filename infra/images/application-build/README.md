@@ -143,7 +143,7 @@ It normalizes only pnpm-generated project-registration links and CAFS hard links
 into a final link-free v11 store, then stages that store, the exact
 byte-verified pnpm JavaScript runtime closure, and frozen Trivy database beneath
 declared generated prefixes. The same descriptor acquires the exact signed
-Alpine v3.24 `libcrypto3` and `libssl3` 3.5.9-r0 packages. Their repository
+Alpine v3.24 `libcrypto3` and `libssl3` 3.5.10-r0 packages. Their repository
 signatures, committed SHA-256/size authorities, exact installed versions, and a
 repository-free `/sbin/apk add --no-network --no-scripts` upgrade is checked
 before those APK bytes are removed. This avoids relying on a host-native

@@ -4,7 +4,7 @@ The image is assembled only from the following pinned authorities:
 
 - the official Node.js 24.18.0 Alpine 3.24 image, distributed under the Node.js
   project and bundled-component licenses;
-- Alpine Linux `libcrypto3` and `libssl3` 3.5.9-r0 packages from OpenSSL 3.5.9
+- Alpine Linux `libcrypto3` and `libssl3` 3.5.10-r0 packages from OpenSSL 3.5.10
   (Apache-2.0), installed from checksum-bound, Alpine-signed APKs;
 - pnpm 11.16.0 (MIT);
 - ESLint and @eslint/js 9.39.5 (MIT);
