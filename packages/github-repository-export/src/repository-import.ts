@@ -729,8 +729,9 @@ export function createGitHubRepositoryImportService(options: {
 
       importId = claim.record.importId;
       snapshotId = claim.record.snapshotId;
-      await progress(raw, importId, "authorization", "succeeded");
+      let committed = false;
       try {
+        await progress(raw, importId, "authorization", "succeeded");
         const context = await options.context.load({
           organizationId: raw.organizationId,
           projectId: raw.projectId,
@@ -852,7 +853,9 @@ export function createGitHubRepositoryImportService(options: {
         });
         if (saved !== "saved")
           throw new GitHubExportError("import-in-progress");
-        await progress(raw, importId, "persistence", "succeeded");
+        committed = true;
+        // Terminal replays return immediately. Record completion before
+        // either progress notification can reject.
         await options.audit.record({
           action: "github.repository-import.completed",
           correlationId: raw.correlationId,
@@ -865,12 +868,14 @@ export function createGitHubRepositoryImportService(options: {
           targetId: importId,
           targetKind: "repository",
         });
+        await progress(raw, importId, "persistence", "succeeded");
         await progress(raw, importId, "complete", "succeeded");
         return completed;
       } catch (error) {
         const safe = safeGitHubExportError(error);
+        if (committed) throw safe;
         const failedAt = clock().toISOString();
-        await options.store.saveImport({
+        const failureSaved = await options.store.saveImport({
           attemptId,
           record: {
             ...claim.record,
@@ -880,18 +885,22 @@ export function createGitHubRepositoryImportService(options: {
             updatedAt: failedAt,
           },
         });
-        await options.audit.record({
-          action: "github.repository-import.failed",
-          correlationId: raw.correlationId,
-          occurredAt: failedAt,
-          organizationId: raw.organizationId,
-          outcome: "failed",
-          principalId: raw.principalId,
-          summary: "GitHub repository import failed safely.",
-          targetId: importId,
-          targetKind: "repository",
-        });
-        await progress(raw, importId, "complete", "failed");
+        // Only the attempt that actually records a failed transition may emit
+        // that outcome. A completed import or replacement attempt is immutable.
+        if (failureSaved === "saved") {
+          await options.audit.record({
+            action: "github.repository-import.failed",
+            correlationId: raw.correlationId,
+            occurredAt: failedAt,
+            organizationId: raw.organizationId,
+            outcome: "failed",
+            principalId: raw.principalId,
+            summary: "GitHub repository import failed safely.",
+            targetId: importId,
+            targetKind: "repository",
+          });
+          await progress(raw, importId, "complete", "failed");
+        }
         throw safe;
       }
     },

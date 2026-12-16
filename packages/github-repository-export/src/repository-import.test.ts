@@ -421,6 +421,95 @@ describe("GitHub repository import and synchronization", () => {
     ).toHaveLength(3);
   }, 30_000);
 
+  it("reclaims the same import after initial progress failure and fences the old attempt", async () => {
+    const harness = await system({});
+    const reserve = vi.spyOn(harness.store, "reserveImport");
+    vi.spyOn(harness.progress, "record").mockRejectedValueOnce(
+      new Error("Synthetic initial progress failure"),
+    );
+    const input = request(harness.branch.sha, "progress-retry");
+    await expect(harness.service.importRepository(input)).rejects.toMatchObject(
+      {
+        code: "service-unavailable",
+        transient: true,
+      },
+    );
+    const firstClaim = reserve.mock.calls[0]?.[0];
+    if (firstClaim === undefined) throw new Error("Missing initial claim.");
+    expect(
+      await harness.store.getImport({
+        importId: firstClaim.record.importId,
+        organizationId: ORGANIZATION_ID,
+        projectId: PROJECT_ID,
+      }),
+    ).toMatchObject({ state: "failed-transient", recordVersion: 2 });
+    expect(harness.github.requestedSessions).toHaveLength(0);
+    const completed = await harness.service.importRepository(input);
+    expect(completed).toMatchObject({
+      importId: firstClaim.record.importId,
+      snapshotId: firstClaim.record.snapshotId,
+      idempotencyDigest: firstClaim.record.idempotencyDigest,
+      state: "succeeded",
+      recordVersion: 4,
+    });
+    expect(
+      await harness.store.saveImport({
+        attemptId: firstClaim.attemptId,
+        record: {
+          ...firstClaim.record,
+          state: "failed-transient",
+          recordVersion: 2,
+        },
+      }),
+    ).toBe("stale");
+    await expect(harness.service.importRepository(input)).resolves.toEqual(
+      completed,
+    );
+    expect(harness.github.requestedSessions).toHaveLength(1);
+    expect(harness.audit.events.map(({ outcome }) => outcome)).toEqual([
+      "failed",
+      "succeeded",
+    ]);
+    // A notification failure after the terminal commit must not rewrite that
+    // commit or append a false failed-operation event.
+    vi.spyOn(harness.progress, "record").mockImplementation((event) =>
+      event.stage === "persistence" && event.state === "succeeded"
+        ? Promise.reject(new Error("Synthetic terminal progress failure"))
+        : Promise.resolve(),
+    );
+    const terminalInput = request(harness.branch.sha, "terminal-progress");
+    await expect(
+      harness.service.importRepository(terminalInput),
+    ).rejects.toMatchObject({ code: "service-unavailable" });
+    const terminalClaim = reserve.mock.calls.at(-1)?.[0];
+    if (terminalClaim === undefined) throw new Error("Missing terminal claim.");
+    const stored = await harness.store.getImport({
+      importId: terminalClaim.record.importId,
+      organizationId: ORGANIZATION_ID,
+      projectId: PROJECT_ID,
+    });
+    expect(stored).toMatchObject({
+      snapshotId: terminalClaim.record.snapshotId,
+      state: "succeeded",
+      recordVersion: 2,
+    });
+    expect(harness.audit.events.at(-1)).toMatchObject({
+      action: "github.repository-import.completed",
+      targetId: terminalClaim.record.importId,
+      outcome: "succeeded",
+      occurredAt: stored?.completedAt,
+    });
+    await expect(
+      harness.service.importRepository(terminalInput),
+    ).resolves.toEqual(stored);
+    expect(harness.github.requestedSessions).toHaveLength(2);
+    expect(harness.audit.events.map(({ outcome }) => outcome)).toEqual([
+      "failed",
+      "succeeded",
+      "succeeded",
+    ]);
+  }, 30_000);
+
   it("routes only unresolved application evidence to grounded interpretation and rejects invented references", async () => {
     let latestRequest:
       | Parameters<GitHubRepositoryImportRunner["importPinnedSnapshot"]>[0]
