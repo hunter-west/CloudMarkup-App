@@ -1,0 +1,29 @@
+{
+  "kind": "ordinary-runtime-local-business-acl-successor.v1",
+  "sourceBase": "ab62033008f0745e84fba8f4b32e9bf9dc8b4736",
+  "state": "REVIEW_ONLY_UNARMED",
+  "applied": false,
+  "nativeQualified": false,
+  "productionActivation": false,
+  "predecessorSha256": "a4a9962f4cd629cb08c759124de37cec1d39c29eed2b68cf94a0ffca957b470e",
+  "changes": {
+    "apps/api/src/adapters/persistence/ordinary-runtime-locks.test.ts": {
+      "before": "e07f1ccf203eae944330751208d8628e57f66a55124d5e587989081b06c833b7",
+      "after": "0c670d872cda97c3bd8a6f3085dc241f0b5a3a6c7042770ac383c0f488692cc9",
+      "reason": "Checks that the exact-owner object read takes the worker-authority lock and passes only its eight existing authority arguments."
+    },
+    "apps/api/src/adapters/persistence/ordinary-runtime-locks.ts": {
+      "before": "2dfab645c0832dcc0238815f0e7ce4d0cc8986bc3e9ee854ca04114cbf28c7b4",
+      "after": "a699c35a6abb0343ab612221e84e2205a08ee8d75be355f30453bb62158d4b7b",
+      "reason": "Matches the fixed object-metadata query for the export host and invokes the existing worker-authority lock before the exact-owner read."
+    },
+    "apps/api/src/adapters/persistence/solution-export-worker-authority.ts": {
+      "before": "b61efae14c39404215a21c7e441b7be3cf62877b94b5e4066ef81de29304f153",
+      "after": "45f5ea43a9b2df500880c20d163d907c83bd085738e6f694f543f3bf7794752c",
+      "reason": "Shares the fixed worker SQL with the ordinary lock adapter while preserving the authority, lease, and owner predicates."
+    }
+  },
+  "additions": {
+    "apps/api/src/adapters/persistence/solution-export-worker-authority-sql.ts": "99e1d3af6b9ddcc1d9bed850b82335a3f58eb6136bacd3ef74df9d7862a2bdad"
+  }
+}

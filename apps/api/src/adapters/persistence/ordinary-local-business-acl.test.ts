@@ -46,6 +46,17 @@ interface ACL {
     enabled: boolean;
   }[];
 }
+interface ExportLockSourceReview {
+  kind: string;
+  sourceBase: string;
+  state: string;
+  applied: boolean;
+  nativeQualified: boolean;
+  productionActivation: boolean;
+  predecessorSha256: string;
+  changes: Record<string, { before: string; after: string; reason: string }>;
+  additions: Record<string, string>;
+}
 const root = new URL("../../../../../", import.meta.url);
 const proposals = new URL("apps/api/authorization-proposals/", root);
 const read = (file: string) => readFile(new URL(file, proposals), "utf8");
@@ -100,10 +111,42 @@ describe("unarmed ordinary local business ACL contract", () => {
 
   it("pins current source inputs without claiming native or optional-runtime admission", async () => {
     const acl = await matrix();
+    const review = JSON.parse(
+      await read("ordinary-local-business-acl-successor.json"),
+    ) as ExportLockSourceReview;
+    expect(review.kind).toBe(
+      "ordinary-runtime-local-business-acl-successor.v1",
+    );
+    expect(review.sourceBase).toMatch(/^[a-f0-9]{40}$/u);
+    expect(review.state).toBe("REVIEW_ONLY_UNARMED");
+    expect(review.applied).toBe(false);
+    expect(review.nativeQualified).toBe(false);
+    expect(review.productionActivation).toBe(false);
+    expect(review.predecessorSha256).toBe(
+      digest(await read("ordinary-local-business-acl.json")),
+    );
+    expect(Object.keys(review.changes).sort()).toEqual([
+      "apps/api/src/adapters/persistence/ordinary-runtime-locks.test.ts",
+      "apps/api/src/adapters/persistence/ordinary-runtime-locks.ts",
+      "apps/api/src/adapters/persistence/solution-export-worker-authority.ts",
+    ]);
+    expect(Object.keys(review.additions)).toEqual([
+      "apps/api/src/adapters/persistence/solution-export-worker-authority-sql.ts",
+    ]);
     expect(Object.keys(acl.sources).length).toBeGreaterThan(150);
     for (const [path, hash] of Object.entries(acl.sources)) {
       expect(path).toMatch(/^apps\/api\/(src|migrations)\/[a-zA-Z0-9_./-]+$/);
       expect(path).not.toContain("..");
+      expect(digest(await readFile(new URL(path, root))), path).toBe(
+        review.changes[path]?.after ?? hash,
+      );
+    }
+    for (const [path, { before, reason }] of Object.entries(review.changes)) {
+      expect(acl.sources[path], path).toBe(before);
+      expect(reason.length).toBeGreaterThan(20);
+    }
+    for (const [path, hash] of Object.entries(review.additions)) {
+      expect(acl.sources[path]).toBeUndefined();
       expect(digest(await readFile(new URL(path, root))), path).toBe(hash);
     }
   });
