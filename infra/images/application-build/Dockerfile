@@ -17,23 +17,23 @@ ENV CI=1 \
     TZ=UTC \
     TRIVY_CACHE_DIR=/opt/cloudmarkup/trivy-cache
 
-COPY --chmod=0444 offline/apk/libcrypto3-3.5.9-r0.apk /opt/cloudmarkup/apk/libcrypto3-3.5.9-r0.apk
-COPY --chmod=0444 offline/apk/libssl3-3.5.9-r0.apk /opt/cloudmarkup/apk/libssl3-3.5.9-r0.apk
+COPY --chmod=0444 offline/apk/libcrypto3-3.5.10-r0.apk /opt/cloudmarkup/apk/libcrypto3-3.5.10-r0.apk
+COPY --chmod=0444 offline/apk/libssl3-3.5.10-r0.apk /opt/cloudmarkup/apk/libssl3-3.5.10-r0.apk
 
 RUN test "$TARGETOS" = "linux" \
     && test "$TARGETARCH" = "amd64" \
-    && test "$(sha256sum /opt/cloudmarkup/apk/libcrypto3-3.5.9-r0.apk | cut -d ' ' -f 1)" = "6632d758d8f5e9ea3b650fe966f23bbf9a202f8b8dceecac93da135dec5e3689" \
-    && test "$(sha256sum /opt/cloudmarkup/apk/libssl3-3.5.9-r0.apk | cut -d ' ' -f 1)" = "05e3393fb95aa5751ca2f9d242f659f6cff82c1cc7767cc2df4a086f7ad01877" \
+    && test "$(sha256sum /opt/cloudmarkup/apk/libcrypto3-3.5.10-r0.apk | cut -d ' ' -f 1)" = "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817" \
+    && test "$(sha256sum /opt/cloudmarkup/apk/libssl3-3.5.10-r0.apk | cut -d ' ' -f 1)" = "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4" \
     && /sbin/apk add \
       --no-network \
       --no-cache \
       --repositories-file /dev/null \
       --no-scripts \
       --upgrade \
-      /opt/cloudmarkup/apk/libcrypto3-3.5.9-r0.apk \
-      /opt/cloudmarkup/apk/libssl3-3.5.9-r0.apk \
-    && /sbin/apk info -e "libcrypto3=3.5.9-r0" \
-    && /sbin/apk info -e "libssl3=3.5.9-r0" \
+      /opt/cloudmarkup/apk/libcrypto3-3.5.10-r0.apk \
+      /opt/cloudmarkup/apk/libssl3-3.5.10-r0.apk \
+    && /sbin/apk info -e "libcrypto3=3.5.10-r0" \
+    && /sbin/apk info -e "libssl3=3.5.10-r0" \
     && rm -rf \
       /opt/cloudmarkup/apk \
       /opt/yarn-v1.22.22 \

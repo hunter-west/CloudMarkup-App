@@ -5,8 +5,8 @@ FROM node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e
 ARG TARGETOS
 ARG TARGETARCH
 
-COPY --chmod=0444 offline/apk/libcrypto3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libcrypto3-3.5.9-r0.apk
-COPY --chmod=0444 offline/apk/libssl3-3.5.9-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.9-r0.apk
+COPY --chmod=0444 offline/apk/libcrypto3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libcrypto3-3.5.10-r0.apk
+COPY --chmod=0444 offline/apk/libssl3-3.5.10-r0.apk /tmp/cloudmarkup-apk/libssl3-3.5.10-r0.apk
 
 RUN /sbin/apk add \
       --no-network \
@@ -14,10 +14,10 @@ RUN /sbin/apk add \
       --repositories-file /dev/null \
       --no-scripts \
       --upgrade \
-      /tmp/cloudmarkup-apk/libcrypto3-3.5.9-r0.apk \
-      /tmp/cloudmarkup-apk/libssl3-3.5.9-r0.apk \
-    && /sbin/apk info -e "libcrypto3=3.5.9-r0" \
-    && /sbin/apk info -e "libssl3=3.5.9-r0" \
+      /tmp/cloudmarkup-apk/libcrypto3-3.5.10-r0.apk \
+      /tmp/cloudmarkup-apk/libssl3-3.5.10-r0.apk \
+    && /sbin/apk info -e "libcrypto3=3.5.10-r0" \
+    && /sbin/apk info -e "libssl3=3.5.10-r0" \
     && rm -rf /tmp/cloudmarkup-apk \
     && rm -rf /usr/local/lib/node_modules/npm \
     && rm -f /usr/local/bin/npm /usr/local/bin/npx \

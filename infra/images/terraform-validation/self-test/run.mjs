@@ -88,8 +88,8 @@ const exactToolVersions = [
 record("exact-tool-versions", exactToolVersions.every(Boolean));
 
 const exactAlpinePackages = [
-  ["libcrypto3", "3.5.9-r0"],
-  ["libssl3", "3.5.9-r0"],
+  ["libcrypto3", "3.5.10-r0"],
+  ["libssl3", "3.5.10-r0"],
 ].map(([name, version]) => {
   const result = spawnSync("/sbin/apk", ["info", "-e", `${name}=${version}`], {
     encoding: "utf8",

@@ -126,8 +126,8 @@ test("binds the exact Alpine runtime, signed offline packages, and package-manag
   for (const authority of [
     "COPY --chmod=0555 offline/bin/trivy /opt/cloudmarkup/tools/trivy",
     "node:24.18.0-alpine3.24@sha256:a0b9bf06e4e6193cf7a0f58816cc935ff8c2a908f81e6f1a95432d679c54fbfd",
-    '/sbin/apk info -e "libcrypto3=3.5.9-r0"',
-    '/sbin/apk info -e "libssl3=3.5.9-r0"',
+    '/sbin/apk info -e "libcrypto3=3.5.10-r0"',
+    '/sbin/apk info -e "libssl3=3.5.10-r0"',
     "find /opt/cloudmarkup -xdev -type d -exec chmod 0555 {} +",
     'test "$(stat -c \'%a\' /opt/cloudmarkup)" = "555"',
     "test ! -e /usr/local/lib/node_modules/npm",
@@ -143,7 +143,7 @@ test("binds the exact Alpine runtime, signed offline packages, and package-manag
   assert.equal(apkInstallLines.length, 1);
   assert.match(
     apkInstallLines[0],
-    /^RUN \/sbin\/apk add --no-network --no-cache --repositories-file \/dev\/null --no-scripts --upgrade \/tmp\/cloudmarkup-apk\/libcrypto3-3\.5\.9-r0\.apk \/tmp\/cloudmarkup-apk\/libssl3-3\.5\.9-r0\.apk(?=\s+&&)/u,
+    /^RUN \/sbin\/apk add --no-network --no-cache --repositories-file \/dev\/null --no-scripts --upgrade \/tmp\/cloudmarkup-apk\/libcrypto3-3\.5\.10-r0\.apk \/tmp\/cloudmarkup-apk\/libssl3-3\.5\.10-r0\.apk(?=\s+&&)/u,
   );
   assert.doesNotMatch(dockerfile, /^FROM\s+--platform=/imu);
   assert.ok(!dockerfile.includes("--allow-untrusted"));
@@ -158,21 +158,21 @@ test("binds the exact Alpine runtime, signed offline packages, and package-manag
     [
       {
         type: "https-file",
-        url: "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.9-r0.apk",
+        url: "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libcrypto3-3.5.10-r0.apk",
         sha256:
-          "6632d758d8f5e9ea3b650fe966f23bbf9a202f8b8dceecac93da135dec5e3689",
-        sizeBytes: 1980198,
-        destination: "offline/apk/libcrypto3-3.5.9-r0.apk",
+          "4d83ddbbfb98473a7a203abcef0388a1ded210d9e08d9605cc3efb1f5904c817",
+        sizeBytes: 1981271,
+        destination: "offline/apk/libcrypto3-3.5.10-r0.apk",
         role: "alpine-runtime-package",
         executable: false,
       },
       {
         type: "https-file",
-        url: "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.9-r0.apk",
+        url: "https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64/libssl3-3.5.10-r0.apk",
         sha256:
-          "05e3393fb95aa5751ca2f9d242f659f6cff82c1cc7767cc2df4a086f7ad01877",
-        sizeBytes: 381860,
-        destination: "offline/apk/libssl3-3.5.9-r0.apk",
+          "f854b75592662f5cf4057386deda2af70b88cf24c688ab516c45bb08039534a4",
+        sizeBytes: 383411,
+        destination: "offline/apk/libssl3-3.5.10-r0.apk",
         role: "alpine-runtime-package",
         executable: false,
       },

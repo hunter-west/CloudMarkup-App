@@ -81,22 +81,22 @@
     {
       "path": "Dockerfile",
       "role": "image-build-recipe",
-      "sha256": "467c07121ff9ab586681d58e1e3beb7b132c845ae02e3e746a0bfe97bb80d970",
-      "sizeBytes": 8457,
+      "sha256": "94d536cf41d3af3cc71ae48f4adce198e1bacdcb22ba951c65dc0ac6bedf91d3",
+      "sizeBytes": 8467,
       "executable": false
     },
     {
       "path": "README.md",
       "role": "context-documentation",
-      "sha256": "d6565956f673b9b538e48d92dd22db4cf59b8d5a86f2eeef4d370c33242b3643",
-      "sizeBytes": 14757,
+      "sha256": "9579994ade151818699e7926a5aab3c293e9ace790257ea3e5986e023969863e",
+      "sizeBytes": 14758,
       "executable": false
     },
     {
       "path": "THIRD_PARTY_NOTICES.md",
       "role": "license-notice",
-      "sha256": "f3dabf855de1b939962df4c4b22a1960805830939047295775edc454c1b1f71d",
-      "sizeBytes": 1505,
+      "sha256": "4a15ca0612ad302baa92adbfaf54215ef227e5a2c9e4ac30ad27d552be81d6e3",
+      "sizeBytes": 1507,
       "executable": false
     },
     {
@@ -109,8 +109,8 @@
     {
       "path": "offline/acquisition-v1.json",
       "role": "acquisition-descriptor",
-      "sha256": "10576b7b4d81fdaefd45a8e5195766e4f99a5eb61273e8706483d8b386a5f894",
-      "sizeBytes": 3302,
+      "sha256": "92585e5adf8cc3228b06cf7c3a9b94e2d33f7cbc88bcb8eb4a8ba53db538c403",
+      "sizeBytes": 3306,
       "executable": false
     },
     {

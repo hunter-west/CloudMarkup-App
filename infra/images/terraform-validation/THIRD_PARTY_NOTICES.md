@@ -10,7 +10,7 @@ inclusion does not change Cloud Markup's validation-only authority.
 | Terraform AWS Provider | 6.63.0  | <https://github.com/hashicorp/terraform-provider-aws> | Mozilla Public License 2.0                                     |
 | TFLint                 | 0.64.0  | <https://github.com/terraform-linters/tflint>         | Mozilla Public License 2.0                                     |
 | Trivy                  | 0.74.0  | <https://github.com/aquasecurity/trivy>               | Apache License 2.0                                             |
-| OpenSSL libcrypto/ssl  | 3.5.9   | <https://www.openssl.org/>                            | Apache License 2.0                                             |
+| OpenSSL libcrypto/ssl  | 3.5.10  | <https://www.openssl.org/>                            | Apache License 2.0                                             |
 
 Source acquisition retains the exact Terraform, TFLint and Trivy upstream
 licenses. The [Go source-build recipe](../go-tools/README.md) records public
