@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   digestStructuredValue,
   frozenFullBetaEvaluationDatasetV1,
@@ -9,6 +9,7 @@ import { createProductionModelLiveCaseRequest } from "../../production-model-liv
 import { prepareProductionModelLiveProposalValidation } from "../../production-model-live-proposal-validation.js";
 import { readProductionModelLiveObservationV2 } from "../../production-model-live-observation.js";
 import { createModelAccountingPgTestHarness } from "./model-commercial-accounting-pg-test-helpers.js";
+import { waitForLiveAccountingPgTestWindow } from "./model-live-commercial-accounting-pg-test-helpers.js";
 import { createLiveJournalPgFixture } from "./model-live-invocation-journal-pg-test-helpers.js";
 import { createLiveHostEvidencePgFixture } from "./model-live-runtime-host-evidence-pg-test-helpers.js";
 import { PostgresModelLiveCommercialAccounting } from "./model-live-commercial-accounting.js";
@@ -115,9 +116,14 @@ integration(
     let settled: Awaited<ReturnType<typeof fixture>>;
     beforeAll(async () => {
       await harness.setup();
+      await waitForLiveAccountingPgTestWindow(harness.database);
       settled = await fixture();
     }, 120000);
     afterAll(() => harness.teardown(), 30000);
+    beforeEach(
+      () => waitForLiveAccountingPgTestWindow(harness.database),
+      65000,
+    );
 
     function reader(
       f = settled,
