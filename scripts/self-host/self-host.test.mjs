@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { createConnection, createServer } from "node:net";
 import test from "node:test";
 import { promisify } from "node:util";
+import { runSmoke } from "./ci-smoke.mjs";
 import {
   auditObjects,
   admitLocalOwnerTransport,
@@ -32,6 +33,7 @@ import {
   transportTarget,
   validateImagePins,
   validatePrivateLocations,
+  verifyCiResources,
 } from "./self-host.mjs";
 
 test("operator routing admits only the closed privileged stages and keeps restore preparation outside runtime startup", () => {
@@ -123,6 +125,187 @@ test("configured-model overlay requires both explicit private inputs and preserv
       () => composeArgs([], { ...env, ...invalid }),
       /explicit independent dispatch/,
     );
+});
+
+test("CI resource limits are an explicit fixed overlay for a separate core project", () => {
+  const base = ["--file", join(root, "scripts/self-host/compose.yml")];
+  assert.deepEqual(composeArgs(["config"], {}), [
+    "compose",
+    "--project-name",
+    "cloudmarkup-self-host",
+    ...base,
+    "config",
+  ]);
+  const env = {
+    CLOUDMARKUP_SELF_HOST_PROJECT: "ci-resources",
+    CLOUDMARKUP_SELF_HOST_CI_RESOURCES: "1",
+  };
+  assert.deepEqual(composeArgs(["config"], env), [
+    "compose",
+    "--project-name",
+    "ci-resources",
+    ...base,
+    "--file",
+    join(root, "scripts/self-host/compose.ci-resources.yml"),
+    "config",
+  ]);
+  for (const overrides of [
+    { CLOUDMARKUP_SELF_HOST_CI_RESOURCES: "0" },
+    { CLOUDMARKUP_SELF_HOST_CI_RESOURCES: "/tmp/another-compose.yml" },
+    { CLOUDMARKUP_SELF_HOST_PROJECT: undefined },
+    {
+      CLOUDMARKUP_PROVIDER_DISPATCH_DIRECTORY: join(tmpdir(), "dispatch"),
+      CLOUDMARKUP_PROVIDER_DISPATCH_CONFIGURATION_SOURCE: join(
+        tmpdir(),
+        "approval.json",
+      ),
+    },
+  ])
+    assert.throws(
+      () => composeArgs(["config"], { ...env, ...overrides }),
+      /CI resources require value 1 and a separate core Compose project/,
+    );
+});
+
+test("CI resource verification checks configured and kernel limits on both matched services", async () => {
+  const env = {
+    CLOUDMARKUP_SELF_HOST_PROJECT: "ci-resources",
+    CLOUDMARKUP_SELF_HOST_CI_RESOURCES: "1",
+  };
+  const appId = "a".repeat(64);
+  const postgresId = "b".repeat(64);
+  const fixture =
+    (
+      postgresKernel = "1073741824\n100000 100000",
+      postgresMemory = 1073741824,
+    ) =>
+    async (args, options) => {
+      assert.deepEqual(options, { env, timeoutMilliseconds: 5000 });
+      if (args[0] === "compose") {
+        const service = args.at(-1);
+        assert.deepEqual(args, composeArgs(["ps", "--quiet", service], env));
+        return service === "app" ? appId : postgresId;
+      }
+      if (args[0] === "inspect")
+        return args.at(-1) === appId
+          ? `${appId} true ci-resources app False 2147483648 2000000000`
+          : `${postgresId} true ci-resources postgres False ${postgresMemory} 1000000000`;
+      const id = args[3];
+      assert.deepEqual(args, [
+        "exec",
+        "--user",
+        "10001:10001",
+        id,
+        "cat",
+        "/sys/fs/cgroup/memory.max",
+        "/sys/fs/cgroup/cpu.max",
+      ]);
+      return id === appId ? "2147483648\n200000 100000" : postgresKernel;
+    };
+  assert.deepEqual(await verifyCiResources(fixture(), env), [
+    {
+      service: "app",
+      containerId: appId,
+      memoryBytes: 2147483648,
+      nanoCpus: 2000000000,
+      cpuMax: "200000 100000",
+    },
+    {
+      service: "postgres",
+      containerId: postgresId,
+      memoryBytes: 1073741824,
+      nanoCpus: 1000000000,
+      cpuMax: "100000 100000",
+    },
+  ]);
+  await assert.rejects(
+    verifyCiResources(() => assert.fail("Docker must not be called"), {}),
+    /must be explicitly selected/,
+  );
+  await assert.rejects(
+    verifyCiResources(fixture(undefined, 0), env),
+    /postgres identity or configured resource limits differ/,
+  );
+  for (const kernel of [
+    "max\n100000 100000",
+    "1073741824\nmax 100000",
+    "1073741824\n200000 100000",
+  ])
+    await assert.rejects(
+      verifyCiResources(fixture(kernel), env),
+      /postgres cgroup memory or CPU limit differs/,
+    );
+});
+
+test("packaged CI smoke requires both resources before the browser and drains on refusal", async () => {
+  for (const services of [["app", "postgres"], ["app"], null]) {
+    const calls = [];
+    const attempt = runSmoke({
+      async stage(command) {
+        calls.push(command);
+        if (command !== "ci:verify-resources")
+          return JSON.stringify({
+            state: "settled",
+            outcome: "completed",
+            needsStop: command === "start",
+          });
+        if (services === null) throw new Error("kernel refused");
+        return JSON.stringify(
+          services.map((service, index) => ({
+            service,
+            containerId: String(index + 1).repeat(64),
+            memoryBytes: (2 - index) * 1073741824,
+            nanoCpus: (2 - index) * 1000000000,
+            cpuMax: (2 - index) * 100000 + " 100000",
+          })),
+        );
+      },
+      async journey() {
+        calls.push("browser");
+        return { archiveSha256: "synthetic" };
+      },
+    });
+    if (services?.length === 2) {
+      assert.equal((await attempt).archive.archiveSha256, "synthetic");
+      assert.deepEqual(calls, [
+        "start",
+        "ci:verify-resources",
+        "browser",
+        "stop",
+      ]);
+    } else {
+      await assert.rejects(
+        attempt,
+        /requires app and PostgreSQL|kernel refused/,
+      );
+      assert.deepEqual(calls, ["start", "ci:verify-resources", "stop"]);
+    }
+  }
+});
+
+test("packaged CI smoke drains a settled partial start and leaves ambiguous starts untouched", async () => {
+  for (const needsStop of [true, false, undefined]) {
+    const calls = [];
+    await assert.rejects(
+      runSmoke({
+        async stage(command) {
+          calls.push(command);
+          if (needsStop === undefined)
+            throw new Error("settlement unconfirmed");
+          return JSON.stringify({
+            state: "settled",
+            outcome: command === "start" ? "timed-out" : "completed",
+            needsStop: command === "start" && needsStop,
+          });
+        },
+        async journey() {
+          assert.fail("Browser must not open after an interrupted start");
+        },
+      }),
+      /settled without readiness|settlement unconfirmed/u,
+    );
+    assert.deepEqual(calls, needsStop ? ["start", "stop"] : ["start"]);
+  }
 });
 
 const transportContainer = "a".repeat(64),
