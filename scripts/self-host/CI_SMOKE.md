@@ -180,7 +180,23 @@ continuity. The opt-in browser driver verifies continuity of the retained export
 through a fresh sign-in and byte-for-byte redownload. The manual workflow still
 runs preflight only.
 
-The present workflow remains a preflight. The reviewed image pins, fixture,
-browser journey, and cold build still need a conforming-runner execution. Keep
-the job within the existing 30-minute workflow policy. Custom application-source
-worker admission remains separate.
+The public preflight workflow runs independently. The reviewed image pins,
+fixture, browser journey, and cold build still need a conforming-runner
+execution. Keep the job within the existing 30-minute workflow policy. Custom
+application-source worker admission remains separate.
+
+## Manual packaged proof
+
+The separate
+[packaged smoke workflow](../../.github/workflows/public-standalone-packaged-smoke.yml)
+requires explicit opt-in, the reviewed `main` SHA, and attempt 1. It repeats
+runner preflight before setup. The deadline starts at the first guard step with
+one minute allowed for runner overhead within the 30-minute job cap. The driver
+reserves the final three minutes for guarded cleanup.
+
+The setup writes job-local fixture files under a private directory outside the
+checkout and applies each approved stage in order. On setup failure it stops
+without another operator command. Successful smoke output is limited to the
+source, artifact, restart and cleanup receipts. PostgreSQL and its volumes stay
+on the disposable runner until runner disposal. Unconfirmed settlement leaves
+the lock and volumes alone for the remainder of that job.

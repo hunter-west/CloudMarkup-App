@@ -1,0 +1,129 @@
+name: Public packaged standalone restart smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_disposable_smoke:
+        description: Run the approved one-time disposable standalone smoke
+        type: boolean
+        required: true
+        default: false
+      reviewed_sha:
+        description: Exact reviewed main commit
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-standalone-packaged-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    if: >-
+      github.repository == 'hunter-west/CloudMarkup-App' && github.ref ==
+      'refs/heads/main' && github.event_name == 'workflow_dispatch' &&
+      inputs.run_disposable_smoke && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SMOKE_OPT_IN: ${{ inputs.run_disposable_smoke }}
+      SMOKE_EXPECTED_SHA: ${{ inputs.reviewed_sha }}
+    steps:
+      - name: Admit this exact disposable runner before checkout or setup
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          started="$(date +%s)"
+          test "${GITHUB_ACTIONS:-}" = true
+          test "${GITHUB_REPOSITORY:-}" = hunter-west/CloudMarkup-App
+          test "${GITHUB_EVENT_NAME:-}" = workflow_dispatch
+          test "${GITHUB_REF:-}" = refs/heads/main
+          test "${GITHUB_WORKFLOW_REF:-}" = hunter-west/CloudMarkup-App/.github/workflows/public-standalone-packaged-smoke.yml@refs/heads/main
+          test "${GITHUB_RUN_ATTEMPT:-}" = 1
+          test "${SMOKE_OPT_IN:-}" = true
+          [[ ${SMOKE_EXPECTED_SHA:-} =~ ^[0-9a-f]{40}$ ]]
+          test "$SMOKE_EXPECTED_SHA" = "${GITHUB_SHA:-}"
+          test "$SMOKE_EXPECTED_SHA" = "${GITHUB_WORKFLOW_SHA:-}"
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test "$RUNNER_ARCH" = X64
+          test -z "${DOCKER_HOST:-}${DOCKER_CONTEXT:-}"
+          test "$(docker context inspect --format '{{ (index .Endpoints "docker").Host }}')" = unix:///var/run/docker.sock
+          case "$(docker info --format '{{.OSType}} {{.CgroupVersion}} {{.CgroupDriver}} {{.MemoryLimit}} {{.CPUCfsQuota}}')" in
+            'linux 2 systemd true true'|'linux 2 cgroupfs true true') ;;
+            *) echo 'Docker cgroup v2 memory and CPU quota support is required.' >&2; exit 1 ;;
+          esac
+          docker_root="$(docker info --format '{{.DockerRootDir}}')"
+          test -d "$docker_root"
+          for storage in "$GITHUB_WORKSPACE" "$docker_root"; do
+            available_kib="$(df -Pk -- "$storage" | awk 'NR == 2 {print $4}')"
+            if ! [[ "$available_kib" =~ ^[0-9]+$ ]] || (( available_kib < 31457280 )); then
+              echo 'Workspace and Docker storage each need at least 30 GiB free.' >&2
+              exit 1
+            fi
+            printf 'Storage available: %s KiB\n' "$available_kib"
+          done
+          docker compose version --short
+          probe_image=postgres:17.11-alpine3.24@sha256:4717f90960a225c2d1c5dac50508c401230f693ff626e06e84e6db0a68ded508
+          docker run --rm --pull=missing --network=none --read-only \
+            --user=10001:10001 --cap-drop=ALL --security-opt=no-new-privileges:true \
+            --pids-limit=32 --memory=64m --cpu-period=100000 --cpu-quota=50000 \
+            --entrypoint=/bin/sh "$probe_image" -eu -c '
+              test "$(cat /sys/fs/cgroup/memory.max)" = 67108864
+              test "$(cat /sys/fs/cgroup/cpu.max)" = "50000 100000"
+              printf "Probe memory.max=67108864; cpu.max=50000 100000\n"
+            '
+          # Leave one minute for job setup and final runner overhead.
+          printf 'SMOKE_JOB_DEADLINE_MS=%s\n' "$(( (started + 1740) * 1000 ))" >> "$GITHUB_ENV"
+      - name: Check out the exact dispatch source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify the source before dependency setup
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SMOKE_EXPECTED_SHA"
+          test -z "$(git status --porcelain=v1 --untracked-files=all)"
+      - name: Install pinned pnpm
+        uses: pnpm/action-setup@d15e628ca66d93ee5f352c71671a7bc6a97af5c9 # v6.0.8
+        with:
+          run_install: false
+      - name: Set up the pinned Node.js runtime
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Install locked dependencies and Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          work_budget() {
+            remaining=$(( SMOKE_JOB_DEADLINE_MS / 1000 - 180 - $(date +%s) ))
+            test "$remaining" -gt 0
+            printf '%ss\n' "$remaining"
+          }
+          budget="$(work_budget)"
+          env -i PATH="$PATH" HOME="$HOME" CI=true timeout "$budget" pnpm install --frozen-lockfile
+          budget="$(work_budget)"
+          env -i PATH="$PATH" HOME="$HOME" CI=true timeout "$budget" pnpm test:e2e:install --with-deps
+      - name: Set up the fixture and verify restart and retained ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          smoke_env="$(env -i PATH="$PATH" RUNNER_TEMP="$RUNNER_TEMP" \
+            GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" \
+            GITHUB_REPOSITORY="$GITHUB_REPOSITORY" GITHUB_EVENT_NAME="$GITHUB_EVENT_NAME" \
+            GITHUB_REF="$GITHUB_REF" GITHUB_RUN_ID="$GITHUB_RUN_ID" \
+            GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" GITHUB_SHA="$GITHUB_SHA" \
+            SMOKE_OPT_IN="$SMOKE_OPT_IN" SMOKE_EXPECTED_SHA="$SMOKE_EXPECTED_SHA" \
+            SMOKE_JOB_DEADLINE_MS="$SMOKE_JOB_DEADLINE_MS" node scripts/self-host/ci-packaged-setup.mjs)"
+          exec env -i PATH="$PATH" HOME="$HOME" CI=true GITHUB_ACTIONS="$GITHUB_ACTIONS" \
+            GITHUB_RUN_ID="$GITHUB_RUN_ID" GITHUB_RUN_ATTEMPT="$GITHUB_RUN_ATTEMPT" \
+            node scripts/self-host/ci-smoke.mjs "$smoke_env" "$SMOKE_JOB_DEADLINE_MS" --restart
