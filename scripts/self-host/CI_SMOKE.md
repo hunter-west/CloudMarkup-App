@@ -5,11 +5,13 @@ is a local review draft for source `399e22db790f04e1bf72bf3ac3c9ed5bbc67f7d1`.
 It uses one manual job on a standard GitHub-hosted Ubuntu runner, a read-only
 checkout, the existing tooling tests, and the existing source inspection. The 30
 GiB floor comes from the public native workflow and is a conservative preflight
-threshold. The packaged build's cold disk and time needs are unmeasured. The
-pinned probe image runs a shell with no network, ports, or application
-credentials. Reading its kernel cgroup files verifies limits for that probe
-only. Preflight success leaves the packaged browser smoke open. This draft has
-no build, installation, browser, or artifact upload step.
+threshold. The disk check covers the workspace and Docker root. The packaged
+build's cold storage and time requirements remain unmeasured, as does capacity
+in any separate image store. The pinned probe image runs a shell with no
+network, ports, or application credentials. Reading its kernel cgroup files
+verifies limits for that probe only. Preflight success leaves the packaged
+browser smoke open. This draft has no build, installation, browser, or artifact
+upload step.
 
 ## Scope to complete before dispatching a packaged smoke
 

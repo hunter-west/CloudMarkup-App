@@ -24,6 +24,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # GitHub expression equality ignores case. Require the exact ref here.
+          test "${GITHUB_REF:-}" = refs/heads/main
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$RUNNER_OS" = Linux
           test -z "${DOCKER_HOST:-}${DOCKER_CONTEXT:-}"
