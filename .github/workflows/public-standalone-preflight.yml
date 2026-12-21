@@ -1,0 +1,79 @@
+name: Public standalone CI preflight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: public-standalone-preflight
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Check runner limits and standalone tooling
+    if:
+      github.repository == 'hunter-west/CloudMarkup-App' && github.ref ==
+      'refs/heads/main' && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check disk and verify cgroup limits in a disposable container
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          # GitHub expression equality ignores case. Require the exact ref here.
+          test "${GITHUB_REF:-}" = refs/heads/main
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$RUNNER_OS" = Linux
+          test -z "${DOCKER_HOST:-}${DOCKER_CONTEXT:-}"
+          test "$(docker context inspect --format '{{ (index .Endpoints "docker").Host }}')" = unix:///var/run/docker.sock
+          case "$(docker info --format '{{.OSType}} {{.CgroupVersion}} {{.CgroupDriver}} {{.MemoryLimit}} {{.CPUCfsQuota}}')" in
+            'linux 2 systemd true true'|'linux 2 cgroupfs true true') ;;
+            *) echo 'Docker cgroup v2 memory and CPU quota support is required.' >&2; exit 1 ;;
+          esac
+          docker_root="$(docker info --format '{{.DockerRootDir}}')"
+          test -d "$docker_root"
+          for storage in "$GITHUB_WORKSPACE" "$docker_root"; do
+            available_kib="$(df -Pk -- "$storage" | awk 'NR == 2 {print $4}')"
+            if ! [[ "$available_kib" =~ ^[0-9]+$ ]] || (( available_kib < 31457280 )); then
+              echo 'Workspace and Docker storage each need at least 30 GiB free for the proposed smoke.' >&2
+              exit 1
+            fi
+            printf 'Storage available: %s KiB\n' "$available_kib"
+          done
+          docker compose version --short
+          # Reuse the public CI digest only as a cgroup probe. PostgreSQL never starts.
+          probe_image=postgres@sha256:18cfe3ef5e6815560c98237d6216d1e5119702fb0f3894c8785dd58b8bbe5d73
+          docker run --rm --pull=missing --network=none --read-only \
+            --user=10001:10001 --cap-drop=ALL --security-opt=no-new-privileges:true \
+            --pids-limit=32 --memory=64m --cpu-period=100000 --cpu-quota=50000 \
+            --entrypoint=/bin/sh "$probe_image" -eu -c '
+              test "$(cat /sys/fs/cgroup/memory.max)" = 67108864
+              test "$(cat /sys/fs/cgroup/cpu.max)" = "50000 100000"
+              printf "Probe memory.max=67108864; cpu.max=50000 100000\n"
+            '
+      - name: Check out the exact public candidate
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          ref: 399e22db790f04e1bf72bf3ac3c9ed5bbc67f7d1
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Verify the candidate identity
+        shell: bash
+        run:
+          test "$(git rev-parse HEAD)" =
+          399e22db790f04e1bf72bf3ac3c9ed5bbc67f7d1
+      - name: Set up the pinned Node.js runtime
+        uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Run the existing standalone tooling tests and inspect source pins
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --test scripts/self-host/*.test.mjs
+          node scripts/self-host/self-host.mjs inspect > "$RUNNER_TEMP/standalone-source-inspection.json"
