@@ -95,21 +95,45 @@ async function fixture(path) {
   return { settings, publicOrigin, proof };
 }
 
-async function browserExport(origin, proof, scratch, signal, retained) {
-  const { chromium, expect } = await import("@playwright/test");
-  signal.throwIfAborted();
-  const browser = await chromium.launch({
-    chromiumSandbox: true,
-    env: { PATH: process.env.PATH, HOME: scratch },
-  });
+async function browserExport(
+  origin,
+  proof,
+  scratch,
+  signal,
+  retained,
+  progress,
+) {
+  const browserCleanup = retained ? "reopenedBrowser" : "initialBrowser";
+  const enter = (stage) => {
+    // The browser can still unwind after the caller observes expiry.
+    if (!signal.aborted) progress.journeyStage = stage;
+  };
+  let browser, expect;
+  try {
+    enter("chromium-import");
+    const playwright = await import("@playwright/test");
+    expect = playwright.expect;
+    signal.throwIfAborted();
+    enter("chromium-launch");
+    progress[browserCleanup] = "unconfirmed";
+    browser = await playwright.chromium.launch({
+      chromiumSandbox: true,
+      env: { PATH: process.env.PATH, HOME: scratch },
+    });
+  } catch {
+    fail("The loopback Chromium startup failed.");
+  }
+  let completed = false;
   let closing;
-  const close = () => (closing ??= browser.close());
+  const close = () =>
+    (closing ??= Promise.resolve().then(() => browser.close()));
   const interrupt = () => {
     void close().catch(() => undefined);
   };
   signal.addEventListener("abort", interrupt, { once: true });
   try {
     signal.throwIfAborted();
+    enter("sign-in");
     const context = await browser.newContext({
       acceptDownloads: true,
       serviceWorkers: "block",
@@ -175,6 +199,7 @@ async function browserExport(origin, proof, scratch, signal, retained) {
     if (!exchange.ok()) fail("The synthetic owner sign-in failed.");
     let artifactResponse, project, revisionId;
     if (retained) {
+      enter("export-worker");
       ({ projectId: project, solutionRevisionId: revisionId } =
         retained.binding);
       if (!retainedJob.ok())
@@ -192,6 +217,7 @@ async function browserExport(origin, proof, scratch, signal, retained) {
         fail("The persisted export job changed after restart.");
       artifactResponse = retainedArtifact;
     } else {
+      enter("project-setup");
       await expect(
         page.getByRole("heading", { name: "Create a project" }),
       ).toBeVisible();
@@ -268,6 +294,7 @@ async function browserExport(origin, proof, scratch, signal, retained) {
       await page.getByLabel("Environment type").selectOption("test");
       await page.getByLabel("Export name").fill("standalone-ci-queue");
 
+      enter("export-worker");
       const root = artifactRoot(project);
       [artifactResponse] = await Promise.all([
         response(
@@ -312,6 +339,7 @@ async function browserExport(origin, proof, scratch, signal, retained) {
       fail(
         "Published artifact does not belong to the frozen project revision.",
       );
+    enter("grant-download");
     const grantPath = artifactRoot(project) + artifact.id + "/download-grants";
     const [grantResponse, contentResponse, download] = await Promise.all([
       response("POST", (path) => path === grantPath),
@@ -345,15 +373,21 @@ async function browserExport(origin, proof, scratch, signal, retained) {
     await writeFile(join(scratch, "artifact.json"), JSON.stringify(artifact), {
       mode: 0o600,
     });
+    completed = true;
     return { binding, exportPath, grantId: grant.id };
-  } catch (error) {
-    if (error instanceof SelfHostError) throw error;
+  } catch {
     fail(
       "The loopback Chromium journey failed. Browser data and owner proof were withheld.",
     );
   } finally {
     signal.removeEventListener("abort", interrupt);
-    await close();
+    if (completed) enter("browser-disposal");
+    try {
+      await close();
+      progress[browserCleanup] = "completed";
+    } catch {
+      if (completed) fail("Loopback Chromium disposal could not be confirmed.");
+    }
   }
 }
 
@@ -385,6 +419,7 @@ async function withCleanup(work, cleanup) {
       error instanceof SelfHostError
     )
       fail(outcome.error.message + " " + error.message);
+    if ("error" in outcome) throw outcome.error;
     throw error;
   }
   if ("error" in outcome) throw outcome.error;
@@ -640,9 +675,13 @@ async function main(
   const source = await checkoutReceipt(workEnd);
   const progress = {
     phase: "fixture",
+    journeyStage: "not-started",
     cleanup: "not-started",
     initialTransport: "not-started",
     reopenedTransport: "not-started",
+    initialBrowser: "not-started",
+    reopenedBrowser: "not-started",
+    scratchCleanup: "not-started",
   };
   const cancellation = new AbortController();
   const interrupt = () => cancellation.abort();
@@ -671,6 +710,9 @@ async function main(
         cleanup: progress.cleanup,
         initialTransport: progress.initialTransport,
         reopenedTransport: progress.reopenedTransport,
+        initialBrowser: progress.initialBrowser,
+        reopenedBrowser: progress.reopenedBrowser,
+        scratchCleanup: progress.scratchCleanup,
       }) + "\n",
     );
   } catch (error) {
@@ -679,9 +721,13 @@ async function main(
         state: "failed",
         source,
         phase: progress.phase,
+        journeyStage: progress.journeyStage,
         cleanup: progress.cleanup,
         initialTransport: progress.initialTransport,
         reopenedTransport: progress.reopenedTransport,
+        initialBrowser: progress.initialBrowser,
+        reopenedBrowser: progress.reopenedBrowser,
+        scratchCleanup: progress.scratchCleanup,
         cancelled: cancellation.signal.aborted,
       }) + "\n",
     );
@@ -706,6 +752,8 @@ async function driveSmoke({
     AbortSignal.timeout(Math.max(1, workEnd - Date.now())),
   ]);
   const scratch = await mkdtemp(join(tmpdir(), "cloudmarkup-ci-smoke-"));
+  progress.scratchCleanup = "unconfirmed";
+  let completed = false;
   const env = {
     ...settings,
     PATH: process.env.PATH,
@@ -759,13 +807,14 @@ async function driveSmoke({
     }
   };
   try {
-    return await runSmoke({
+    const result = await runSmoke({
       stage,
       restartProject: restart
         ? settings.CLOUDMARKUP_SELF_HOST_PROJECT
         : undefined,
       progress,
       async journey(retained) {
+        progress.journeyStage = "listener";
         work.throwIfAborted();
         const downloadDir = join(scratch, retained ? "reopened" : "initial");
         await mkdir(downloadDir, { mode: 0o700 });
@@ -831,9 +880,11 @@ async function driveSmoke({
                     downloadDir,
                     work,
                     retained,
+                    progress,
                   ),
                   work,
                 );
+                progress.journeyStage = "zip-verification";
                 try {
                   const { stdout } = await run(
                     "python3",
@@ -865,6 +916,7 @@ async function driveSmoke({
                     if (!original.equals(reopened))
                       fail("The reopened ZIP bytes changed after restart.");
                   }
+                  progress.journeyStage = "transport-disposal";
                   return restart ? { archive, retained: downloaded } : archive;
                 } catch {
                   fail(
@@ -904,8 +956,18 @@ async function driveSmoke({
         );
       },
     });
+    completed = true;
+    return result;
   } finally {
-    await rm(scratch, { recursive: true, force: true });
+    try {
+      await rm(scratch, { recursive: true, force: true });
+      progress.scratchCleanup = "completed";
+    } catch {
+      if (completed) {
+        progress.journeyStage = "scratch-disposal";
+        fail("Standalone smoke scratch disposal could not be confirmed.");
+      }
+    }
   }
 }
 
