@@ -106,7 +106,7 @@ jobs:
           set -euo pipefail
           work_budget() {
             remaining=$(( SMOKE_JOB_DEADLINE_MS / 1000 - 180 - $(date +%s) ))
-            test "$remaining" -gt 0
+            test "$remaining" -gt 0 || return 1
             printf '%ss\n' "$remaining"
           }
           budget="$(work_budget)"

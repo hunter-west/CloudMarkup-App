@@ -1076,10 +1076,11 @@ async function startServices(exec = compose, inspect = run) {
     );
 }
 
-const ciIdentityFormat =
+const ciIdentityFields =
   "{" +
   Object.entries({
-    id: ".Id",
+    // Indexing selects Docker's raw JSON map fallback, whose wire key is Id.
+    id: '(index . "Id")',
     image: ".Image",
     project: '(index .Config.Labels "com.docker.compose.project")',
     service: '(index .Config.Labels "com.docker.compose.service")',
@@ -1095,8 +1096,15 @@ const ciIdentityFormat =
     mounts: ".Mounts",
   })
     .map(([key, field]) => '"' + key + '":{{json ' + field + "}}")
-    .join(",") +
-  ',"health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}}}';
+    .join(",");
+
+function ciIdentityFormat(service) {
+  const health =
+    service === "postgres"
+      ? '{{with index .State "Health"}}{{json .Status}}{{else}}null{{end}}'
+      : "null";
+  return ciIdentityFields + ',"health":' + health + "}";
+}
 
 async function observeCiRestartIdentity(exec, inspect, env, appExited = false) {
   const project = composeArgs([], env)[2];
@@ -1122,7 +1130,7 @@ async function observeCiRestartIdentity(exec, inspect, env, appExited = false) {
         "--type",
         "container",
         "--format",
-        ciIdentityFormat,
+        ciIdentityFormat(service),
         id,
       ]),
     );

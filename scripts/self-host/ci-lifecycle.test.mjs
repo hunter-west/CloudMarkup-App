@@ -97,6 +97,9 @@ else if (args[0] === "inspect") {
     const id = args.at(-1);
     const service = id === ids.app ? "app" : "postgres";
     const postgres = service === "postgres";
+    if (!format.includes('(index . "Id")') ||
+        (postgres ? !format.includes('index .State "Health"') : !format.endsWith(',"health":null}')))
+      process.exit(9);
     const project = process.env.CLOUDMARKUP_SELF_HOST_PROJECT;
     const volume = postgres ? "postgres-data" : "objects";
     const changed = postgres && observed("observe postgres");
@@ -116,7 +119,9 @@ else if (args[0] === "inspect") {
       running: status === "running",
       status,
       exitCode: status === "exited" && MOCK_MODE === "restart-unclean" ? 137 : 0,
-      health: postgres ? "healthy" : null,
+      health: postgres && changed && MOCK_MODE === "missing-pg-health" ? undefined
+        : postgres && changed && MOCK_MODE === "unhealthy-pg" ? "unhealthy"
+          : postgres ? "healthy" : null,
       paused: false,
       restarting: false,
       dead: false,
@@ -272,6 +277,8 @@ test(
       "generation",
       "unknown",
       "volume",
+      "missing-pg-health",
+      "unhealthy-pg",
     ]) {
       const f = await fixture(t);
       await writeFile(f.state, "running");

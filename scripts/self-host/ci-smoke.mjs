@@ -105,7 +105,7 @@ async function browserExport(origin, proof, scratch, signal, retained) {
   let closing;
   const close = () => (closing ??= browser.close());
   const interrupt = () => {
-    void close().catch(() => {});
+    void close().catch(() => undefined);
   };
   signal.addEventListener("abort", interrupt, { once: true });
   try {
@@ -371,21 +371,24 @@ function lifecycleReceipt(output) {
 }
 
 async function withCleanup(work, cleanup) {
-  let failure;
+  let outcome;
   try {
-    return await work();
+    outcome = { value: await work() };
   } catch (error) {
-    failure = error;
-    throw error;
-  } finally {
-    try {
-      await cleanup();
-    } catch (error) {
-      if (failure instanceof SelfHostError && error instanceof SelfHostError)
-        fail(failure.message + " " + error.message);
-      throw error;
-    }
+    outcome = { error };
   }
+  try {
+    await cleanup();
+  } catch (error) {
+    if (
+      outcome.error instanceof SelfHostError &&
+      error instanceof SelfHostError
+    )
+      fail(outcome.error.message + " " + error.message);
+    throw error;
+  }
+  if ("error" in outcome) throw outcome.error;
+  return outcome.value;
 }
 
 function identitySnapshot(receipt, project) {
