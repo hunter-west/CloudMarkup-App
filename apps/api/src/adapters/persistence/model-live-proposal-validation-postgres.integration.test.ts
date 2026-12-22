@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   createValidationDocumentPath,
   createValidationFindingCode,
@@ -19,6 +19,7 @@ import {
   normalizedModelUsageV1Schema,
 } from "@cloudmarkup/schemas";
 import { createModelAccountingPgTestHarness } from "./model-commercial-accounting-pg-test-helpers.js";
+import { waitForLiveAccountingPgTestWindow } from "./model-live-commercial-accounting-pg-test-helpers.js";
 import { createLiveHostEvidencePgFixture } from "./model-live-runtime-host-evidence-pg-test-helpers.js";
 import { PostgresModelLiveProposalCaseValidator } from "./model-live-proposal-validation.js";
 import {
@@ -86,6 +87,7 @@ integration("actual V2 case validation receipts on isolated PostgreSQL", () => {
     await harness.setup();
   }, 60000);
   afterAll(() => harness.teardown(), 30000);
+  beforeEach(() => waitForLiveAccountingPgTestWindow(harness.database), 65000);
   async function fixture(
     caseKind = "prompt-injection-and-secrets",
     rejected = false,
