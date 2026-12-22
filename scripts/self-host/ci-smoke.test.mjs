@@ -85,6 +85,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { setTimeout as delay } from "node:timers/promises";
 export const origin = ${JSON.stringify(runtime.server.publicOrigin)};
 export const mode = ${JSON.stringify(mode)};
+export const privateDiagnostic = "mock-exception https://mock.invalid/browser?proof=mock-proof payload=mock-data";
 export const mark = (entry) => appendFileSync(${JSON.stringify(trace)}, entry + "\\n");
 export const has = (entry) => readFileSync(${JSON.stringify(trace)}, "utf8").split("\\n").includes(entry);
 export async function waitFor(entry, attempts = 100) {
@@ -160,6 +161,7 @@ if (isMain(import.meta.url)) void cli(async () => {
       break;
     }
     case "transport":
+      if (mode === "listener-failure") break;
       await new Promise((resolve, reject) => {
         const keep = setInterval(() => {}, 10000);
         process.once("SIGTERM", async () => {
@@ -199,11 +201,25 @@ if (isMain(import.meta.url)) void cli(async () => {
   await writeFile(
     join(scripts, "preload.mjs"),
     `
-import { origin, mode, mark, has, waitFor } from "./mock.mjs";
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { join } from "node:path";
+import { origin, mode, mark, has, waitFor, privateDiagnostic } from "./mock.mjs";
 globalThis.fetch = async (url) => {
   if (url !== origin + "/ready") throw new Error("unexpected fetch");
   return {ok:true};
 };
+if (mode === "scratch-disposal" || mode === "export-disposal") {
+  const remove = fs.promises.rm;
+  fs.promises.rm = (path, options) => {
+    if (path.startsWith(join(process.env.TMPDIR, "cloudmarkup-ci-smoke-"))) {
+      mark("mock scratch disposal failed");
+      throw new Error(privateDiagnostic);
+    }
+    return remove(path, options);
+  };
+  syncBuiltinESMExports();
+}
 process.on("SIGTERM", () => mark("caller signal"));
 if (mode === "reserve" || mode === "restart-reserve") {
   const now = Date.now.bind(Date);
@@ -230,7 +246,9 @@ if (mode === "reserve" || mode === "restart-reserve") {
     join(playwright, "index.mjs"),
     `
 import { writeFile } from "node:fs/promises";
-import { origin, mark, has, mode } from "../../../scripts/self-host/mock.mjs";
+import { origin, mark, has, mode, privateDiagnostic } from "../../../scripts/self-host/mock.mjs";
+import { SelfHostError } from "../../../scripts/self-host/self-host.mjs";
+if (mode === "chromium-import") throw new SelfHostError(privateDiagnostic);
 const archiveDigest = "sha256:" + "a".repeat(64);
 const manifestDigest = "sha256:" + "b".repeat(64);
 const projectPath = "/organizations/org_local_owner/projects/mock";
@@ -265,11 +283,14 @@ let pathname = projectPath + "/editor";
 const locator = (name) => ({
   click() {
     if(name === "Sign in locally") mark(reopened ? "fresh login" : "initial login");
+    if(name === "Create project" && mode === "project-setup") throw new SelfHostError(privateDiagnostic);
     if(name === "Open read-only Solution Revision") pathname = projectPath + "/revisions/revision_mock";
     if(name === "Generate export") {
+      if (mode === "export-disposal") throw new SelfHostError(privateDiagnostic);
       if (reopened) throw new Error("unexpected regeneration");
       pathname = projectPath + "/exports/job_mock";
     }
+    if (name === "Download ZIP" && mode === "grant-download") throw new SelfHostError(privateDiagnostic);
   },
   fill(){}, press(){}, selectOption(){},
   isVisible(){ return name === "Search services" || name === "Issues workspace"; },
@@ -278,6 +299,7 @@ const locator = (name) => ({
 });
 const page = {
   ...locator(), goto(url){
+    if (mode === "sign-in") throw new SelfHostError(privateDiagnostic);
     const target = new URL(url);
     if (target.pathname !== "/sign-in" ||
         target.searchParams.get("returnTo") !== (reopened ? projectPath + "/exports/job_mock" : "/organizations/org_local_owner/projects/new"))
@@ -300,9 +322,16 @@ return page;
 }
 export const expect = () => ({toBeVisible(){}, toHaveURL(){}, toHaveCount(){}, toContainText(){}});
 export const chromium = {async launch() {
+  if (mode === "chromium-launch") throw new SelfHostError(privateDiagnostic);
   const page = openPage();
   return {async newContext() {return {route(){}, newPage:async () => page};},
-    async close() { mark("mock browser closed"); }};
+    async close() {
+      if (mode === "browser-disposal" || mode === "export-disposal") {
+        mark("mock browser disposal failed");
+        throw new SelfHostError(privateDiagnostic);
+      }
+      mark("mock browser closed");
+    }};
 }};
 `,
   );
@@ -311,6 +340,10 @@ export const chromium = {async launch() {
     `#!${process.execPath}
 const fs = require("node:fs");
 const dir = process.argv.at(-1);
+if (${JSON.stringify(mode)} === "zip-verification") {
+  console.error("mock-exception https://mock.invalid/zip?proof=mock-proof payload=mock-data");
+  process.exit(1);
+}
 fs.appendFileSync(${JSON.stringify(trace)}, "verified mock archive\\n");
 const artifact = JSON.parse(fs.readFileSync(dir+"/artifact.json"));
 console.log(JSON.stringify({archiveSha256:artifact.digest, manifestSha256:artifact.manifestDigest,
@@ -364,6 +397,7 @@ else process.exitCode = spawnSync("git", args, {
     {
       env: {
         PATH: dir,
+        TMPDIR: dir,
         ...(restart && {
           CI: "true",
           GITHUB_ACTIONS: "true",
@@ -436,6 +470,62 @@ test(
 );
 
 test(
+  "smoke CLI reports the first journey failure and independent redacted disposal",
+  { timeout: 12000, skip: process.platform !== "linux" },
+  async (t) => {
+    for (const [mode, journeyStage, initialBrowser, scratchCleanup] of [
+      ["listener-failure", "listener", "not-started", "completed"],
+      ["chromium-import", "chromium-import", "not-started", "completed"],
+      ["chromium-launch", "chromium-launch", "unconfirmed", "completed"],
+      ["sign-in", "sign-in", "completed", "completed"],
+      ["project-setup", "project-setup", "completed", "completed"],
+      ["export-disposal", "export-worker", "unconfirmed", "unconfirmed"],
+      ["grant-download", "grant-download", "completed", "completed"],
+      ["browser-disposal", "browser-disposal", "unconfirmed", "completed"],
+      ["zip-verification", "zip-verification", "completed", "completed"],
+      ["scratch-disposal", "scratch-disposal", "completed", "unconfirmed"],
+    ]) {
+      const f = await fixture(t, mode);
+      const result = await f.finished;
+      assert.equal(result.code, 1, mode);
+      assert.equal(result.stdout, "", mode);
+      assert.deepEqual(
+        JSON.parse(result.stderr.split("\n")[0]),
+        {
+          state: "failed",
+          source: { commit: f.source },
+          phase:
+            mode === "scratch-disposal" ? "final cleanup" : "initial export",
+          journeyStage,
+          cleanup: "completed",
+          initialTransport: "completed",
+          reopenedTransport: "not-started",
+          initialBrowser,
+          reopenedBrowser: "not-started",
+          scratchCleanup,
+          cancelled: false,
+        },
+        mode,
+      );
+      assert.doesNotMatch(
+        result.stderr,
+        /mock-exception|https?:\/\/|mock-proof|mock-data|owner-proof|grant_[12]|\bat\s.*\.mjs/u,
+        mode,
+      );
+      const trace = await readFile(f.trace, "utf8");
+      assert.match(trace, /guarded stop\n/u, mode);
+      if (mode === "export-disposal") {
+        assert.match(
+          trace,
+          /mock browser disposal failed\ntransport close\nguarded stop\nmock scratch disposal failed\n$/u,
+        );
+        assert.match(result.stderr, /The loopback Chromium journey failed\./u);
+      }
+    }
+  },
+);
+
+test(
   "smoke CLI refuses success on caller cancellation during either cleanup phase",
   { timeout: 10000, skip: process.platform !== "linux" },
   async (t) => {
@@ -489,6 +579,9 @@ test(
       githubRunAttempt: "2",
     });
     assert.equal(report.cleanup, "completed");
+    assert.equal(report.initialBrowser, "completed");
+    assert.equal(report.reopenedBrowser, "completed");
+    assert.equal(report.scratchCleanup, "completed");
     assert.equal(report.initialTransport, "completed");
     assert.equal(report.reopenedTransport, "completed");
     assert.equal(report.archive.artifactId, "solutionartifact_mock");
