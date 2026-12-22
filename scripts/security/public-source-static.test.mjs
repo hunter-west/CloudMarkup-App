@@ -14,6 +14,7 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
 
+import { validateBetaImageContexts } from "../beta-image-contexts-core.mjs";
 import {
   verifyGeneratedSourceSecurity,
   verifyIacSourceSecurity,
@@ -53,6 +54,10 @@ test("public CI, native proof and the repository template have bounded read-only
       ),
     );
   }
+});
+
+test("the checkout matches the native image inputs before merge", async () => {
+  await validateBetaImageContexts(resolve("."), { allowMissingAcquired: true });
 });
 
 test("native proofs run only for the published public main revision", () => {
